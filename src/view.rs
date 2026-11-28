@@ -517,7 +517,7 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .into_element(),
         enz_banner(if app.partition_choice.is_some() { app.tr("Install alongside the existing system").into() } else { app.trf("{0} will be erased", &[&disk.map_or_else(|| app.tr("The disk").into(), |d| app.disk_title(d))]) })
             .body(if let Some(i)=app.partition_choice { crate::i18n::format(&app.localizer, "{} · {}. Existing partitions stay in place; enzimOS gets its own boot and system partitions.", &[("arg0", &(app.partition_choices[i].label)), ("arg1", &(system::human_size(app.partition_choices[i].bytes)))]) } else { app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed.").into() })
-            .tone(if let Some(i)=app.partition_choice { if app.partition_choices[i].shrink {BannerTone::Warning} else {BannerTone::Info} } else {BannerTone::Danger})
+            .tone(if app.partition_choice.is_some() { BannerTone::Info } else { BannerTone::Danger })
             .into_element(),
     ]
     .spacing(20.0)
@@ -740,6 +740,13 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
         )
         .padding(if compact { [24.0, 20.0] } else { [48.0, 52.0] }),
     ];
+    page = page.push(
+        container(
+            enz_text(app.tr("If another operating system starts by default, choose enzimOS in the firmware boot menu."))
+                .tone(TextTone::Muted),
+        )
+        .padding([0.0, if compact { 20.0 } else { 52.0 }]),
+    );
     if app.cleanup_incomplete {
         page = page.push(enz_banner(app.tr("Sensitive installation inputs need cleanup"))
             .body(app.tr("Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.").to_owned())

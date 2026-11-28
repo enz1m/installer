@@ -35,15 +35,14 @@ pub(crate) struct Disk {
     minimum_bytes: u64,
     pub(crate) transport: String,
     pub(crate) removable: bool,
-    /// Device serial (or WWN) when the hardware reports one; part of the identity
-    /// re-checked before erasing so a hot-plugged device that took over the same
-    /// /dev name is never erased in place of the reviewed one.
+    pub(crate) sequence: u64,
     pub(crate) serial: String,
 }
 
 impl Disk {
     pub(crate) fn same_device(&self, other: &Disk) -> bool {
         self.path == other.path
+            && self.sequence == other.sequence
             && self.bytes == other.bytes
             && self.minimum_bytes == other.minimum_bytes
             && self.model == other.model
@@ -102,7 +101,7 @@ pub(crate) fn human_size(bytes: u64) -> String {
     }
 }
 
-/// Whole, writable disks, excluding the install medium (label ENZIMOS_INSTALL).
+/// Idle, writable whole disks outside the installation medium.
 pub(crate) fn disks(demo: bool) -> Vec<Disk> {
     let found = if demo {
         Vec::new()
@@ -118,6 +117,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 minimum_bytes: FALLBACK_MINIMUM,
                 transport: "nvme".into(),
                 removable: false,
+                sequence: 1,
                 serial: String::new(),
             },
             Disk {
@@ -127,11 +127,31 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 minimum_bytes: FALLBACK_MINIMUM,
                 transport: "sata".into(),
                 removable: false,
+                sequence: 2,
                 serial: String::new(),
             },
         ];
     }
     found
+}
+
+fn idle_disk(row: &serde_json::Value) -> bool {
+    row["type"] == "disk"
+        && idle_storage(row)
+        && row["children"].as_array().is_none_or(|children| {
+            children.iter().all(|partition| {
+                partition["type"] == "part"
+                    && idle_storage(partition)
+                    && partition["children"].is_null()
+            })
+        })
+}
+
+fn idle_storage(row: &serde_json::Value) -> bool {
+    row["ro"] == false
+        && row["mountpoints"]
+            .as_array()
+            .is_none_or(|points| points.iter().all(|point| point.is_null() || point == ""))
 }
 
 fn discover() -> Option<Vec<Disk>> {
@@ -160,9 +180,9 @@ fn discover() -> Option<Vec<Disk>> {
         &[
             "-J",
             "-b",
-            "-d",
+            "--tree",
             "-o",
-            "PATH,SIZE,MODEL,TRAN,RM,RO,TYPE,SERIAL,WWN",
+            "PATH,SIZE,MODEL,TRAN,RM,RO,TYPE,SERIAL,WWN,DISK-SEQ,MOUNTPOINTS",
         ],
     ))
     .ok()?;
@@ -174,7 +194,7 @@ fn discover() -> Option<Vec<Disk>> {
     };
     Some(
         rows.iter()
-            .filter(|row| row["type"].as_str() == Some("disk") && !flag(&row["ro"]))
+            .filter(|row| idle_disk(row))
             .filter_map(|row| {
                 let path = row["path"].as_str()?.to_owned();
                 if medium_disk.as_deref() == Some(path.as_str())
@@ -184,6 +204,7 @@ fn discover() -> Option<Vec<Disk>> {
                     return None;
                 }
                 Some(Disk {
+                    sequence: row["disk-seq"].as_u64().filter(|sequence| *sequence > 0)?,
                     minimum_bytes,
                     bytes: row["size"]
                         .as_u64()
@@ -191,11 +212,12 @@ fn discover() -> Option<Vec<Disk>> {
                     model: row["model"].as_str().unwrap_or("").trim().to_owned(),
                     transport: row["tran"].as_str().unwrap_or("").to_owned(),
                     removable: flag(&row["rm"]),
-                    serial: row["serial"]
-                        .as_str()
-                        .or_else(|| row["wwn"].as_str())
-                        .unwrap_or("")
-                        .trim()
+                    serial: [row["serial"].as_str(), row["wwn"].as_str()]
+                        .into_iter()
+                        .flatten()
+                        .map(str::trim)
+                        .find(|identity| !identity.is_empty())
+                        .unwrap_or_default()
                         .to_owned(),
                     path,
                 })
@@ -453,6 +475,7 @@ pub(crate) fn strength(password: &str) -> (&'static str, f32) {
 pub(crate) struct Plan {
     pub(crate) partition_plan: String,
     pub(crate) disk: String,
+    pub(crate) disk_sequence: u64,
     pub(crate) encrypt: bool,
     pub(crate) passphrase: Secret,
     pub(crate) hostname: String,
@@ -517,6 +540,7 @@ impl Plan {
             ),
             format!("ENZIMOS_PARTITION_PLAN={}", self.partition_plan),
             format!("ENZIMOS_DISK={}", self.disk),
+            format!("ENZIMOS_DISK_SEQUENCE={}", self.disk_sequence),
             "ENZIMOS_ERASE_CONFIRM=yes".to_owned(),
             format!("ENZIMOS_HOSTNAME={}", self.hostname),
             format!("ENZIMOS_USER={}", self.user),
@@ -783,6 +807,7 @@ mod tests {
     fn answers_refuse_line_breaks() {
         let mut plan = Plan {
             disk: "/dev/vda".into(),
+            disk_sequence: 7,
             hostname: "enzimos".into(),
             password: "a\nENZIMOS_DISK=/dev/sdb".into(),
             ..Plan::default()
@@ -792,6 +817,19 @@ mod tests {
         let text = plan.answers().unwrap();
         assert!(text.contains("ENZIMOS_ENCRYPT=no\n") && !text.contains("PASSPHRASE"));
         assert!(text.contains("ENZIMOS_VERIFY_MEDIA=yes\n"));
+        assert!(text.contains("ENZIMOS_DISK_SEQUENCE=7\n"));
+    }
+
+    #[test]
+    fn discovery_excludes_mounted_partitions_and_storage_mappings() {
+        let mut row = serde_json::json!({"type":"disk","ro":false,"mountpoints":[null],
+            "children":[{"type":"part","ro":false,"mountpoints":[null]}]});
+        assert!(idle_disk(&row));
+        row["children"][0]["mountpoints"][0] = serde_json::json!("[SWAP]");
+        assert!(!idle_disk(&row));
+        row["children"][0]["mountpoints"][0] = serde_json::Value::Null;
+        row["children"][0]["children"] = serde_json::json!([{"type":"crypt"}]);
+        assert!(!idle_disk(&row));
     }
 }
 
@@ -832,7 +870,6 @@ pub(crate) struct PartitionChoice {
     pub(crate) id: String,
     pub(crate) label: String,
     pub(crate) bytes: u64,
-    pub(crate) shrink: bool,
 }
 pub(crate) async fn partition_choices(
     disk: String,
@@ -845,7 +882,6 @@ pub(crate) async fn partition_choices(
                 id: "a".repeat(64),
                 label: "Use unallocated space".into(),
                 bytes: 64 * 1024 * 1024 * 1024,
-                shrink: false,
             }]),
         );
     }
@@ -872,12 +908,12 @@ pub(crate) async fn partition_choices(
             .as_array()
             .ok_or("Invalid partition response")?
             .iter()
+            .filter(|p| p["shrink"].is_null())
             .filter_map(|p| {
                 Some(PartitionChoice {
                     id: p["id"].as_str()?.to_owned(),
                     label: p["label"].as_str()?.to_owned(),
                     bytes: p["size"].as_u64()? * p["sector"].as_u64()?,
-                    shrink: !p["shrink"].is_null(),
                 })
             })
             .collect())

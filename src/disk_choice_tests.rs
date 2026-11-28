@@ -15,7 +15,6 @@ fn no_implicit_erase_and_late_probe_cannot_override_explicit_erase() {
             id: "a".repeat(64),
             label: "Free space".into(),
             bytes: 32 << 30,
-            shrink: false,
         }]),
     )));
     assert_eq!(app.disk_mode, Some(false));
@@ -79,4 +78,12 @@ fn disks_below_the_required_capacity_cannot_be_selected() {
 
     let _ = app.update(Message::Disk(1));
     assert_eq!(app.disk, Some(1));
+}
+
+#[test]
+fn reused_device_name_cannot_match_the_reviewed_disk() {
+    let disk = &system::disks(true)[0];
+    let mut replacement = disk.clone();
+    replacement.sequence += 1;
+    assert!(!disk.same_device(&replacement));
 }

@@ -384,7 +384,12 @@ impl Installer {
         } else {
             disk.kind()
         };
-        format!("{kind} · {}", disk.path)
+        let detail = format!("{kind} · {}", disk.path);
+        if disk.serial.is_empty() {
+            detail
+        } else {
+            format!("{detail} · {}", disk.serial)
+        }
     }
 
     pub(crate) fn zone_parts(&self, zone: &str) -> (String, String) {
@@ -470,6 +475,7 @@ impl Installer {
                 .disk
                 .map(|i| self.disks[i].path.clone())
                 .unwrap_or_default(),
+            disk_sequence: self.disk.map_or(0, |i| self.disks[i].sequence),
             partition_plan: self
                 .partition_choice
                 .map(|i| self.partition_choices[i].id.clone())
@@ -601,7 +607,7 @@ impl Installer {
             Message::DiskMode(alongside) => {
                 self.disk_mode = Some(alongside);
                 self.partition_choice = if alongside {
-                    self.partition_choices.iter().position(|p| !p.shrink)
+                    (!self.partition_choices.is_empty()).then_some(0)
                 } else {
                     None
                 };
@@ -637,12 +643,12 @@ impl Installer {
                     match result {
                         Ok(choices) => {
                             self.partition_status = if choices.is_empty() {
-                                "No suitable space was found. Free space in the other OS first; encrypted and hibernated volumes cannot be resized here.".into()
+                                "No suitable unallocated space was found. Use the existing operating system’s disk tools to make space, then check again.".into()
                             } else {
                                 String::new()
                             };
                             self.partition_choice = if self.disk_mode == Some(true) {
-                                choices.iter().position(|p| !p.shrink)
+                                (!choices.is_empty()).then_some(0)
                             } else {
                                 None
                             };

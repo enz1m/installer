@@ -284,22 +284,11 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 );
             }
             for (i, p) in app.partition_choices.iter().enumerate() {
-                let description = if p.shrink {
-                    crate::i18n::format(
-                        &app.localizer,
-                        "{} · {} for enzimOS",
-                        &[
-                            ("arg0", &(p.label)),
-                            ("arg1", &(system::human_size(p.bytes))),
-                        ],
-                    )
-                } else {
-                    crate::i18n::format(
-                        &app.localizer,
-                        "Use {} of unallocated space",
-                        &[("arg0", &(system::human_size(p.bytes)))],
-                    )
-                };
+                let description = crate::i18n::format(
+                    &app.localizer,
+                    "Use {} of unallocated space",
+                    &[("arg0", &(system::human_size(p.bytes)))],
+                );
                 page = page.push(selected_row(
                     description,
                     Message::Partition(Some(i)),
@@ -310,17 +299,36 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 let p = &app.partition_choices[i];
                 let used = (d.bytes.saturating_sub(p.bytes) as f32 / d.bytes.max(1) as f32)
                     .clamp(0.02, 0.98);
-                page=page.push(column![
-                    enz_text(app.tr("After installation")).size(TextSize::Callout),
-                    row![container(Space::new().height(10.0)).width(Length::FillPortion((used*100.0) as u16))
-                        .style(|_| container::Style::default().background(iced::Color::from_rgb8(142,151,170)).border(iced::Border::default().rounded(5.0))),
-                        container(Space::new().height(10.0)).width(Length::FillPortion(((1.0-used)*100.0) as u16))
-                        .style(|_| container::Style::default().background(iced::Color::from_rgb8(43,96,241)).border(iced::Border::default().rounded(5.0)))].spacing(4.0),
-                    row![enz_text(app.tr("Existing partitions kept")).tone(TextTone::Muted), Space::new().width(Length::Fill),
-                        enz_text(format!("enzimOS · {}",system::human_size(p.bytes))).tone(TextTone::Muted)],
-                    enz_text(if p.shrink { app.tr("This resizes the selected filesystem. Back up its files before continuing.") }
-                        else { app.tr("Existing partitions and files stay in place. No resizing is needed.") }).size(TextSize::Callout).tone(TextTone::Muted),
-                ].spacing(10.0));
+                page = page.push(
+                    column![
+                        enz_text(app.tr("After installation")).size(TextSize::Callout),
+                        row![
+                            container(Space::new().height(10.0))
+                                .width(Length::FillPortion((used * 100.0) as u16))
+                                .style(|_| container::Style::default()
+                                    .background(iced::Color::from_rgb8(142, 151, 170))
+                                    .border(iced::Border::default().rounded(5.0))),
+                            container(Space::new().height(10.0))
+                                .width(Length::FillPortion(((1.0 - used) * 100.0) as u16))
+                                .style(|_| container::Style::default()
+                                    .background(iced::Color::from_rgb8(43, 96, 241))
+                                    .border(iced::Border::default().rounded(5.0)))
+                        ]
+                        .spacing(4.0),
+                        row![
+                            enz_text(app.tr("Existing partitions kept")).tone(TextTone::Muted),
+                            Space::new().width(Length::Fill),
+                            enz_text(format!("enzimOS · {}", system::human_size(p.bytes)))
+                                .tone(TextTone::Muted)
+                        ],
+                        enz_text(app.tr(
+                            "Existing partitions and files stay in place. No resizing is needed."
+                        ))
+                        .size(TextSize::Callout)
+                        .tone(TextTone::Muted),
+                    ]
+                    .spacing(10.0),
+                );
             }
         } else if app.disk_mode == Some(false) {
             page=page.push(enz_banner(app.tr("This disk will be erased"))
