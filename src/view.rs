@@ -509,8 +509,20 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .action(plan.hostname.clone(), Message::Go(Step::Account))
             .into_element(),
     ];
-    column![
-        header("list-checks", app.tr("Ready to Install"), app.tr("Check your choices. Nothing has been changed yet.")),
+    let mut page = column![header(
+        "list-checks",
+        app.tr("Ready to Install"),
+        app.tr("Check your choices. Nothing has been changed yet.")
+    ),];
+    if uefi {
+        page = page.push(
+            enz_text(app.tr(
+                "enzimOS becomes the default. Its boot menu still offers other available systems.",
+            ))
+            .tone(TextTone::Muted),
+        );
+    }
+    page.extend([
         enz_preferences_group(rows).title(app.tr("Region")).into_element(),
         if compact {
             Element::from(column![enz_preferences_group(storage).title(app.tr("Storage")).into_element(),
@@ -531,12 +543,7 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .body(if let Some(i)=app.partition_choice { crate::i18n::format(&app.localizer, "{} · {}. Existing partitions stay in place; enzimOS gets its own boot and system partitions.", &[("arg0", &(app.partition_choices[i].label)), ("arg1", &(system::human_size(app.partition_choices[i].bytes)))]) } else { app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed.").into() })
             .tone(if app.partition_choice.is_some() { BannerTone::Info } else { BannerTone::Danger })
             .into_element(),
-        if uefi {
-            Element::from(enz_text(app.tr("enzimOS becomes the default. Its boot menu still offers other available systems.")).tone(TextTone::Muted))
-        } else {
-            Element::from(Space::new())
-        },
-    ]
+    ])
     .spacing(20.0)
     .into()
 }
