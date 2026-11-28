@@ -139,7 +139,7 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
     let rows: Vec<Element<'_, Message>> = if app.disks.is_empty() {
         vec![
             enz_preferences_row(app.tr("No disks found"))
-                .subtitle(app.tr("Connect a disk of at least 20 GB, then refresh."))
+                .subtitle(app.tr("Connect an installation disk, then refresh."))
                 .icon("shield-alert")
                 .into_element(),
         ]
@@ -150,7 +150,8 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
             .map(|(i, d)| {
                 let mut detail = app.disk_detail(d);
                 if !d.large_enough() {
-                    detail = format!("{detail} · {}", app.tr("too small"));
+                    let reason = app.trf("Needs at least {0} GiB", &[&d.minimum_gib()]);
+                    detail = format!("{detail} · {reason}");
                 } else if d.removable {
                     detail = format!("{detail} · {}", app.tr("removable"));
                 }
@@ -188,7 +189,7 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
             .into_element(),
     ]
     .spacing(20.0);
-    if let Some(d) = app.disk.map(|i| &app.disks[i]) {
+    if let Some(d) = app.disk.map(|i| &app.disks[i]).filter(|d| d.large_enough()) {
         let option = |alongside, icon, title: &str, detail: &str| -> Element<'_, Message> {
             let selected = app.disk_mode == Some(alongside);
             let mut top = row![

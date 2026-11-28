@@ -415,9 +415,7 @@ impl Installer {
             Step::Network if self.network_busy => Some("Please wait for the connection check."),
             Step::Disk => match self.disk.map(|i| &self.disks[i]) {
                 None => Some("Choose the disk to install on."),
-                Some(d) if !d.large_enough() => {
-                    Some("That disk is too small; enzimOS needs at least 24 GiB.")
-                }
+                Some(d) if !d.large_enough() => Some("That disk is too small."),
                 _ if self.disk_mode.is_none() => Some("Choose how to use this disk."),
                 _ if self.disk_mode == Some(true) && self.partition_choice.is_none() => {
                     Some("Choose space for enzimOS, or use another disk.")
@@ -590,7 +588,7 @@ impl Installer {
                 self.zone_touched = true;
             }
             Message::Disk(i) => {
-                if self.disks_busy || i >= self.disks.len() {
+                if self.disks_busy || !self.disks.get(i).is_some_and(system::Disk::large_enough) {
                     return Task::none();
                 }
                 self.disk = Some(i);

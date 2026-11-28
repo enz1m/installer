@@ -67,3 +67,16 @@ fn no_space_or_probe_failure_never_falls_back_to_erase() {
     assert!(app.blocker().is_some());
     assert_eq!(app.disk_mode, Some(true));
 }
+
+#[test]
+fn disks_below_the_required_capacity_cannot_be_selected() {
+    let (mut app, _) = Installer::new(true);
+    app.step = Step::Disk;
+    app.disks[0].bytes = 24 << 30;
+    let _ = app.update(Message::Disk(0));
+    assert_eq!(app.disk, None);
+    assert!(app.blocker().is_some());
+
+    let _ = app.update(Message::Disk(1));
+    assert_eq!(app.disk, Some(1));
+}

@@ -11,14 +11,28 @@ use zeroize::Zeroizing;
 
 use iced::futures::{SinkExt, Stream};
 
-/// Smallest disk the backend accepts.
-pub(crate) const MIN_DISK_BYTES: u64 = 24 * 1024 * 1024 * 1024;
+const GIB: u64 = 1024 * 1024 * 1024;
+const FALLBACK_MINIMUM: u64 = 34 * GIB;
+
+fn minimum_disk_bytes() -> u64 {
+    let output = crate::probe::run(crate::probe::request(
+        "/usr/lib/enzimos-installer/enzimos-installer-native",
+        &["storage-minimum"],
+    ));
+    output
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| serde_json::from_slice::<u64>(&out.stdout).ok())
+        .filter(|&bytes| bytes > 0)
+        .unwrap_or(FALLBACK_MINIMUM)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Disk {
     pub(crate) path: String,
     pub(crate) model: String,
     pub(crate) bytes: u64,
+    minimum_bytes: u64,
     pub(crate) transport: String,
     pub(crate) removable: bool,
     /// Device serial (or WWN) when the hardware reports one; part of the identity
@@ -31,6 +45,7 @@ impl Disk {
     pub(crate) fn same_device(&self, other: &Disk) -> bool {
         self.path == other.path
             && self.bytes == other.bytes
+            && self.minimum_bytes == other.minimum_bytes
             && self.model == other.model
             && self.serial == other.serial
     }
@@ -54,8 +69,12 @@ impl Disk {
         }
     }
 
+    pub(crate) fn minimum_gib(&self) -> String {
+        self.minimum_bytes.div_ceil(GIB).to_string()
+    }
+
     pub(crate) fn large_enough(&self) -> bool {
-        self.bytes >= MIN_DISK_BYTES
+        self.bytes >= self.minimum_bytes
     }
 }
 
@@ -96,6 +115,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 path: "/dev/nvme0n1".into(),
                 model: "Samsung SSD 980 PRO".into(),
                 bytes: 1_000_204_886_016,
+                minimum_bytes: FALLBACK_MINIMUM,
                 transport: "nvme".into(),
                 removable: false,
                 serial: String::new(),
@@ -104,6 +124,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 path: "/dev/sda".into(),
                 model: "WDC WD20EZAZ".into(),
                 bytes: 2_000_398_934_016,
+                minimum_bytes: FALLBACK_MINIMUM,
                 transport: "sata".into(),
                 removable: false,
                 serial: String::new(),
@@ -114,6 +135,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
 }
 
 fn discover() -> Option<Vec<Disk>> {
+    let minimum_bytes = minimum_disk_bytes();
     let medium = crate::probe::run(crate::probe::request(
         "/usr/bin/blkid",
         &["-L", "ENZIMOS_INSTALL"],
@@ -162,6 +184,7 @@ fn discover() -> Option<Vec<Disk>> {
                     return None;
                 }
                 Some(Disk {
+                    minimum_bytes,
                     bytes: row["size"]
                         .as_u64()
                         .or_else(|| row["size"].as_str()?.parse().ok())?,
