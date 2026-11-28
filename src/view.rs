@@ -442,6 +442,7 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
     let plan = app.plan();
     let disk = app.disk.map(|i| &app.disks[i]);
     let (city, region) = app.zone_parts(&plan.timezone);
+    let uefi = app.demo || std::path::Path::new("/sys/firmware/efi").is_dir();
     let rows = column![
         enz_preferences_row(app.tr("Language"))
             .icon("globe")
@@ -519,6 +520,11 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .body(if let Some(i)=app.partition_choice { crate::i18n::format(&app.localizer, "{} · {}. Existing partitions stay in place; enzimOS gets its own boot and system partitions.", &[("arg0", &(app.partition_choices[i].label)), ("arg1", &(system::human_size(app.partition_choices[i].bytes)))]) } else { app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed.").into() })
             .tone(if app.partition_choice.is_some() { BannerTone::Info } else { BannerTone::Danger })
             .into_element(),
+        if uefi {
+            Element::from(enz_text(app.tr("enzimOS becomes the default. Its boot menu still offers other available systems.")).tone(TextTone::Muted))
+        } else {
+            Element::from(Space::new())
+        },
     ]
     .spacing(20.0)
     .into()
@@ -740,13 +746,6 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
         )
         .padding(if compact { [24.0, 20.0] } else { [48.0, 52.0] }),
     ];
-    page = page.push(
-        container(
-            enz_text(app.tr("If another operating system starts by default, choose enzimOS in the firmware boot menu."))
-                .tone(TextTone::Muted),
-        )
-        .padding([0.0, if compact { 20.0 } else { 52.0 }]),
-    );
     if app.cleanup_incomplete {
         page = page.push(enz_banner(app.tr("Sensitive installation inputs need cleanup"))
             .body(app.tr("Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.").to_owned())

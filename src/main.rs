@@ -643,7 +643,7 @@ impl Installer {
                     match result {
                         Ok(choices) => {
                             self.partition_status = if choices.is_empty() {
-                                "No suitable unallocated space was found. Use the existing operating system’s disk tools to make space, then check again.".into()
+                                self.tr("No suitable unallocated space was found. To make space, shrink the Windows partition in Windows Disk Management or use your current system’s disk tools, then restart the installer.").into()
                             } else {
                                 String::new()
                             };

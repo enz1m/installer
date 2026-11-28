@@ -188,3 +188,7 @@ app-no-output-yet-d2e93d = No output yet.
 
 app-sensitive-cleanup-title = Sensitive installation inputs need cleanup
 app-sensitive-cleanup-body = Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.
+
+app-make-unallocated-space = No suitable unallocated space was found. To make space, shrink the Windows partition in Windows Disk Management or use your current system’s disk tools, then restart the installer.
+
+app-uefi-default-boot = enzimOS becomes the default. Its boot menu still offers other available systems.

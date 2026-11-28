@@ -98,6 +98,8 @@ pub(crate) fn decimal(digits: &str) -> String {
 
 #[rustfmt::skip]
 const MESSAGES: &[(&str, &str)] = &[
+    ("enzimOS becomes the default. Its boot menu still offers other available systems.", "app-uefi-default-boot"),
+    ("No suitable unallocated space was found. To make space, shrink the Windows partition in Windows Disk Management or use your current system’s disk tools, then restart the installer.", "app-make-unallocated-space"),
     ("Sensitive installation inputs need cleanup", "app-sensitive-cleanup-title"),
     ("Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.", "app-sensitive-cleanup-body"),
     ("A few questions, then enzimOS installs itself. It takes about ten minutes and needs no internet connection.", "app-a-few-questions-then-enzimos-installs-itself-it-takes-about-ten--714e20"),

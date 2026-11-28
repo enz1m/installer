@@ -188,3 +188,6 @@ app-no-output-yet-d2e93d = Aún no hay salida.
 
 app-sensitive-cleanup-title = Es necesario borrar los datos sensibles de instalación
 app-sensitive-cleanup-body = La instalación se completó. Reinicia o apaga el equipo para borrar el entorno de instalación. No vuelvas a instalar.
+
+app-make-unallocated-space = No se encontró espacio sin asignar adecuado. Para liberar espacio, reduce la partición de Windows desde Administración de discos de Windows o usa las herramientas de disco de tu sistema actual. Después, reinicia el instalador.
+app-uefi-default-boot = enzimOS será el sistema predeterminado. Su menú de arranque seguirá ofreciendo los demás sistemas disponibles.
