@@ -856,7 +856,7 @@ dependencies = [
 
 [[package]]
 name = "enzimos-installer"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "enzui-core",
  "enzui-services",

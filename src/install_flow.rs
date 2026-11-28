@@ -61,6 +61,7 @@ impl Installer {
         self.confirm.clear();
         self.passphrase.clear();
         self.passphrase_confirm.clear();
+        self.recovery_key.clear();
         self.network_password.clear();
         self.revealed.clear();
     }
@@ -98,10 +99,27 @@ impl Installer {
     }
     pub(super) fn push_line(&mut self, line: String) -> Task<Message> {
         let raw = zeroize::Zeroizing::new(line);
+        if let Some(value) = raw.strip_prefix("ENZIMOS_MOK_SHA1 ")
+            && value.len() == 59
+            && value.bytes().enumerate().all(|(index, byte)| {
+                if index % 3 == 2 {
+                    byte == b':'
+                } else {
+                    byte.is_ascii_hexdigit()
+                }
+            })
+        {
+            self.mok_fingerprint = Some(value.to_owned());
+        }
         let line = backend_output::bounded(
             backend_output::redact(
                 &raw,
-                &[&self.password, &self.passphrase, &self.network_password],
+                &[
+                    &self.password,
+                    &self.passphrase,
+                    &self.recovery_key,
+                    &self.network_password,
+                ],
             ),
             false,
         );

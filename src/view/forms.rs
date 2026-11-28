@@ -386,10 +386,39 @@ pub(super) fn encryption(app: &Installer) -> Element<'_, Message> {
             )
             .padding([0.0, 12.0]),
         );
+        if app.secure_boot_available && app.disk_mode == Some(false) {
+            encryption = encryption.push(
+                enz_preferences_row(app.tr("Secure Boot"))
+                    .subtitle(app.tr("Use a machine key to verify enzimOS at startup. Enroll it at the first restart."))
+                    .icon("shield")
+                    .control(enzui_widgets::switch::switch(app.secure_boot, Message::SecureBoot)
+                        .label(app.tr("Secure Boot")))
+                    .into_element(),
+            );
+        }
+        if app.secure_boot && app.recovery_key_saved {
+            encryption = encryption.push(enz_text(app.tr("Recovery key saved")));
+        } else if app.secure_boot && !app.recovery_key.is_empty() {
+            encryption = encryption
+                .push(enz_text(app.tr(
+                    "Write down this recovery key and store it away from this computer.",
+                )))
+                .push(enz_text(app.recovery_key.as_str()))
+                .push(
+                    enz_button(app.tr("I saved my recovery key"), Message::RecoveryKeySaved)
+                        .into_element(),
+                );
+        } else if app.secure_boot {
+            encryption = encryption.push(enz_text(app.tr(
+                "A recovery key could not be generated. Turn Secure Boot off and on to try again.",
+            )));
+        }
     }
     column![
         encryption,
-        enz_text(if app.encrypt {
+        enz_text(if app.secure_boot {
+            app.tr("Use the recovery key if you forget your passphrase.")
+        } else if app.encrypt {
             app.tr("There is no way to recover a forgotten passphrase.")
         } else {
             app.tr("Without encryption, anyone with the disk can read your files.")

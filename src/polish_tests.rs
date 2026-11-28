@@ -80,3 +80,42 @@ fn active_installation_cannot_be_reset() {
     let _ = app.update(Message::Reset);
     assert_eq!(app.step, Step::Welcome);
 }
+
+#[test]
+fn secure_boot_requires_a_saved_recovery_key_and_refuses_alongside() {
+    let (mut app, _) = Installer::new(true);
+    app.secure_boot_available = true;
+    app.passphrase = "disk passphrase".into();
+    app.passphrase_confirm = "disk passphrase".into();
+    app.host = "enzimos-test".into();
+    app.user = "admin".into();
+    app.full_name = "Test Admin".into();
+    app.password = "account password".into();
+    let _ = app.update(Message::DiskMode(false));
+    assert_eq!(
+        app.step_blocker(Step::Encryption),
+        Some("Enable Secure Boot to continue installing from this boot session.")
+    );
+    let _ = app.update(Message::SecureBoot(true));
+    assert!(app.secure_boot && app.recovery_key.len() == 71);
+    assert_eq!(
+        app.step_blocker(Step::Encryption),
+        Some("Save the recovery key before continuing.")
+    );
+    let _ = app.update(Message::RecoveryKeySaved);
+    assert_eq!(app.step_blocker(Step::Encryption), None);
+    let key = app.recovery_key.clone();
+    let answers = app.plan().answers().unwrap();
+    assert!(answers.contains("ENZIMOS_SECURE_BOOT=yes\n"));
+    assert!(answers.contains(&format!("ENZIMOS_RECOVERY_KEY={}\n", key.as_str())));
+    assert!(!format!("{:?}", app.plan()).contains(key.as_str()));
+
+    let _ = app.update(Message::DiskMode(true));
+    assert!(!app.secure_boot && app.recovery_key.is_empty() && !app.recovery_key_saved);
+    let _ = app.update(Message::SecureBoot(true));
+    assert!(!app.secure_boot);
+    assert_eq!(
+        app.step_blocker(Step::Encryption),
+        Some("Keeping existing systems is not available with Secure Boot yet. Use the entire disk instead.")
+    );
+}

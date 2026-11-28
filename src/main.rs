@@ -92,6 +92,8 @@ pub(crate) enum Message {
     PartitionChoices((String, Result<Vec<system::PartitionChoice>, String>)),
     Partition(Option<usize>),
     Encrypt(bool),
+    SecureBoot(bool),
+    RecoveryKeySaved,
     CheckMedia(bool),
     Edit(Field, String),
     Reveal(Field),
@@ -177,6 +179,11 @@ pub(crate) struct Installer {
     pub(crate) stage_started: std::time::Instant,
     pub(crate) install_fraction: f32,
     pub(crate) encrypt: bool,
+    pub(crate) secure_boot_available: bool,
+    pub(crate) secure_boot: bool,
+    pub(crate) recovery_key: Secret,
+    pub(crate) recovery_key_saved: bool,
+    pub(crate) mok_fingerprint: Option<String>,
     pub(crate) check_media: bool,
     pub(crate) passphrase: Secret,
     pub(crate) passphrase_confirm: Secret,
@@ -301,6 +308,11 @@ impl Installer {
                 stage_started: std::time::Instant::now(),
                 install_fraction: 0.0,
                 encrypt: true,
+                secure_boot_available: system::shim_secure_boot_available(demo),
+                secure_boot: false,
+                recovery_key: Secret::default(),
+                recovery_key_saved: false,
+                mok_fingerprint: None,
                 check_media: true,
                 passphrase: Secret::default(),
                 passphrase_confirm: Secret::default(),
@@ -428,6 +440,18 @@ impl Installer {
                 _ => None,
             },
             Step::Encryption => match () {
+                () if self.secure_boot_available && self.disk_mode == Some(true) => {
+                    Some("Keeping existing systems is not available with Secure Boot yet. Use the entire disk instead.")
+                }
+                () if self.secure_boot_available && !self.encrypt => {
+                    Some("Enable encryption to install with Secure Boot.")
+                }
+                () if self.secure_boot_available && !self.secure_boot => {
+                    Some("Enable Secure Boot to continue installing from this boot session.")
+                }
+                () if self.secure_boot && !self.recovery_key_saved => {
+                    Some("Save the recovery key before continuing.")
+                }
                 () if self.encrypt && self.passphrase.is_empty() => {
                     Some("Choose an encryption passphrase.")
                 }
@@ -481,6 +505,7 @@ impl Installer {
                 .map(|i| self.partition_choices[i].id.clone())
                 .unwrap_or_default(),
             encrypt: self.encrypt,
+            recovery_key: self.recovery_key.clone(),
             passphrase: self.passphrase.clone(),
             hostname: self.host.clone(),
             user: self.user.clone(),
@@ -605,6 +630,9 @@ impl Installer {
                 self.inspecting = false;
             }
             Message::DiskMode(alongside) => {
+                if alongside {
+                    let _ = self.update(Message::SecureBoot(false));
+                }
                 self.disk_mode = Some(alongside);
                 self.partition_choice = if alongside {
                     (!self.partition_choices.is_empty()).then_some(0)
@@ -715,7 +743,29 @@ impl Installer {
                     return self.begin_install();
                 }
             }
-            Message::Encrypt(on) => self.encrypt = on,
+            Message::Encrypt(on) => {
+                self.encrypt = on;
+                if !on {
+                    self.secure_boot = false;
+                    self.recovery_key.clear();
+                    self.recovery_key_saved = false;
+                }
+            }
+            Message::SecureBoot(on)
+                if !on
+                    || (self.secure_boot_available && self.encrypt && self.disk_mode == Some(false)) =>
+            {
+                self.secure_boot = on;
+                self.recovery_key_saved = false;
+                self.recovery_key.clear();
+                if on && let Ok(key) = system::new_recovery_key() {
+                    self.recovery_key = key;
+                }
+            }
+            Message::SecureBoot(_) => {}
+            Message::RecoveryKeySaved => {
+                self.recovery_key_saved = self.secure_boot && !self.recovery_key.is_empty();
+            }
             Message::CheckMedia(on) => self.check_media = on,
             Message::Edit(field, value) => match field {
                 Field::FullName => {

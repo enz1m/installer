@@ -487,6 +487,17 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             )
             .into_element(),
     ];
+    let storage = if app.secure_boot {
+        storage.push(
+            enz_preferences_row(app.tr("Secure Boot"))
+                .icon("shield")
+                .subtitle(app.tr("Enroll the machine key at the first restart"))
+                .action(app.tr("On"), Message::Go(Step::Encryption))
+                .into_element(),
+        )
+    } else {
+        storage
+    };
     let account = column![
         enz_preferences_row(app.tr("Account"))
             .icon("user")
@@ -750,6 +761,15 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
         page = page.push(enz_banner(app.tr("Sensitive installation inputs need cleanup"))
             .body(app.tr("Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.").to_owned())
             .tone(BannerTone::Warning).into_element());
+    }
+    if let Some(fingerprint) = &app.mok_fingerprint {
+        page = page.push(
+            container(column![
+                enz_text(app.tr("Enroll your machine key at restart")).size(TextSize::Title2),
+                enz_text(app.tr("Remove the install medium. In MokManager choose Enroll key from disk, then EFI → enzimos → owner.cer. Check the fingerprint before confirming enrollment.")),
+                enz_text(fingerprint.as_str()),
+            ].spacing(12.0)).padding([0.0, 32.0]),
+        );
     }
     page.push(Space::new().height(Length::Fill))
         .push(
