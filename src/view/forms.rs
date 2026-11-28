@@ -331,9 +331,16 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 );
             }
         } else if app.disk_mode == Some(false) {
-            page=page.push(enz_banner(app.tr("This disk will be erased"))
-                .body(crate::i18n::format(&app.localizer, "All systems, partitions and files on {} ({}) will be removed. Other disks are kept.", &[("arg0", &(app.disk_title(d))), ("arg1", &(d.path))]))
-                .tone(BannerTone::Warning).into_element());
+            page = page.push(
+                enz_banner(app.tr("This disk will be erased"))
+                    .body(crate::i18n::format(
+                        &app.localizer,
+                        "All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.",
+                        &[("arg0", &app.disk_title(d)), ("arg1", &d.path)],
+                    ))
+                    .tone(BannerTone::Warning)
+                    .into_element(),
+            );
         }
     }
     page.into()

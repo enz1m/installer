@@ -105,7 +105,7 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Account", "app-account-7e1b0d"),
     ("Administrator · {0}", "app-administrator-0-9f1f28"),
     ("After installation", "app-after-installation-fd92ff"),
-    ("All systems, partitions and files on {} ({}) will be removed. Other disks are kept.", "app-all-systems-partitions-and-files-on-will-be-removed-other-disks--f04089"),
+    ("All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.", "app-all-systems-partitions-and-files-on-will-be-removed-other-disks--f04089"),
     ("Back", "app-back-76900f"),
     ("Before you begin", "app-before-you-begin-d5bfdd"),
     ("Cancel", "app-cancel-19766e"),
