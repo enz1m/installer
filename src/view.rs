@@ -569,7 +569,7 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
                 .label(app.tr("Check the installation medium first")))
             .into_element(),
     ])
-    .spacing(20.0)
+    .spacing(12.0)
     .into()
 }
 
