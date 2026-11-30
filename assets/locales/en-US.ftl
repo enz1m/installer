@@ -192,3 +192,6 @@ app-sensitive-cleanup-body = Installation succeeded. Restart or shut down to cle
 app-make-unallocated-space = No suitable unallocated space was found. To make space, shrink the Windows partition in Windows Disk Management or use your current system’s disk tools, then restart the installer.
 
 app-uefi-default-boot = enzimOS becomes the default. Its boot menu still offers other available systems.
+
+app-fresh-default-boot = enzimOS becomes the default boot entry.
+app-finish-remove-medium = Remove the installation medium before starting enzimOS.

@@ -233,7 +233,7 @@ fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
             _ => app.tr(app.step.label()),
         };
         column![
-            row![step_mark(app.step), enz_text(title).size(TextSize::Title1)]
+            row![step_mark(app), enz_text(title).size(TextSize::Title1)]
                 .spacing(18.0)
                 .align_y(Alignment::Center),
             body
@@ -516,9 +516,11 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
     ),];
     if uefi {
         page = page.push(
-            enz_text(app.tr(
-                "enzimOS becomes the default. Its boot menu still offers other available systems.",
-            ))
+            enz_text(if app.disk_mode == Some(false) {
+                app.tr("enzimOS becomes the default boot entry.")
+            } else {
+                app.tr("enzimOS becomes the default. Its boot menu still offers other available systems.")
+            })
             .tone(TextTone::Muted),
         );
     }
@@ -777,6 +779,11 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
                 enz_text(fingerprint.as_str()),
             ].spacing(12.0)).padding([0.0, 32.0]),
         );
+    } else {
+        page = page.push(container(
+            enz_text(app.tr("Remove the installation medium before starting enzimOS."))
+                .tone(TextTone::Muted)
+        ).padding([0.0, 32.0]));
     }
     page.push(Space::new().height(Length::Fill))
         .push(
@@ -851,28 +858,20 @@ fn network(app: &Installer) -> Element<'_, Message> {
     for device in &app.network.devices {
         if device.kind == "ethernet" {
             let connected = device.state == "connected";
-            body = body.push(
-                enz_preferences_group(
-                    enz_preferences_row(app.tr("Wired connection"))
-                        .icon("network")
-                        .subtitle(if connected {
-                            app.tr("Connected")
-                        } else {
-                            app.tr("Connect an Ethernet cable")
-                        })
-                        .action(
-                            if connected {
-                                app.tr("Reconnect")
-                            } else {
-                                app.tr("Connect")
-                            },
-                            Message::NetworkWired(device.device.clone()),
-                        )
-                        .enabled(!app.network_busy)
-                        .into_element(),
-                )
-                .into_element(),
-            );
+            let mut wired = enz_preferences_row(app.tr("Wired connection"))
+                .icon("network")
+                .subtitle(if connected {
+                    app.tr("Connected")
+                } else {
+                    app.tr("Connect an Ethernet cable")
+                });
+            if !connected {
+                wired = wired.action(
+                    app.tr("Connect"),
+                    Message::NetworkWired(device.device.clone()),
+                ).enabled(!app.network_busy);
+            }
+            body = body.push(enz_preferences_group(wired.into_element()).into_element());
         }
     }
     if app.network.devices.iter().any(|d| d.kind == "wifi") {
@@ -1014,10 +1013,18 @@ fn enzimos_mark<'a>(size: f32) -> iced::Element<'a, Message> {
 
 /// The step's header glyph: the enzimOS mark on Welcome, where the installer
 /// introduces the system, and the step's own icon in the accent elsewhere.
-fn step_mark<'a>(step: Step) -> iced::Element<'a, Message> {
+fn step_mark<'a>(app: &Installer) -> iced::Element<'a, Message> {
+    let step = app.step;
     if step == Step::Welcome {
         enzimos_mark(40.0)
     } else {
-        enz_icon(step.icon()).size(36.0).tint_theme_accent().into()
+        let icon = if step == Step::Network && app.network.devices.iter().any(|device| {
+            device.kind == "ethernet" && device.state == "connected"
+        }) {
+            "network"
+        } else {
+            step.icon()
+        };
+        enz_icon(icon).size(36.0).tint_theme_accent().into()
     }
 }

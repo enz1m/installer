@@ -191,3 +191,6 @@ app-sensitive-cleanup-body = La instalación se completó. Reinicia o apaga el e
 
 app-make-unallocated-space = No se encontró espacio sin asignar adecuado. Para liberar espacio, reduce la partición de Windows desde Administración de discos de Windows o usa las herramientas de disco de tu sistema actual. Después, reinicia el instalador.
 app-uefi-default-boot = enzimOS será el sistema predeterminado. Su menú de arranque seguirá ofreciendo los demás sistemas disponibles.
+
+app-fresh-default-boot = enzimOS será la opción de arranque predeterminada.
+app-finish-remove-medium = Retira el medio de instalación antes de iniciar enzimOS.

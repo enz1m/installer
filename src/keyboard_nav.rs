@@ -255,7 +255,27 @@ impl Operation<Message> for TabQuery {
         ))
     }
 }
-pub(crate) fn tab_focused(ids: Vec<Id>, focus: Option<Id>, backwards: bool) -> Task<Message> {
+fn password_tab_order(ids: &mut Vec<Id>) {
+    use enzui_widgets::secure_field::reveal_toggle_id;
+
+    for (first, confirmation) in [
+        ("installer-passphrase", "installer-passphrase-confirm"),
+        ("installer-password", "installer-password-confirm"),
+    ] {
+        let toggle = reveal_toggle_id(&Id::new(first));
+        let confirmation = Id::new(confirmation);
+        if let Some(index) = ids.iter().position(|id| *id == toggle)
+            && let Some(after) = ids.iter().position(|id| *id == confirmation)
+            && index < after
+        {
+            ids.remove(index);
+            ids.insert(after, toggle);
+        }
+    }
+}
+
+pub(crate) fn tab_focused(mut ids: Vec<Id>, focus: Option<Id>, backwards: bool) -> Task<Message> {
+    password_tab_order(&mut ids);
     let current = focus
         .as_ref()
         .and_then(|id| ids.iter().position(|i| i == id));
@@ -310,6 +330,23 @@ fn focus_visible(id: Id) -> Task<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn password_confirmation_comes_before_reveal_controls() {
+        use enzui_widgets::secure_field::reveal_toggle_id;
+
+        let pass = Id::new("installer-passphrase");
+        let confirm = Id::new("installer-passphrase-confirm");
+        let mut ids = vec![
+            pass.clone(), reveal_toggle_id(&pass),
+            confirm.clone(), reveal_toggle_id(&confirm),
+        ];
+        password_tab_order(&mut ids);
+        assert_eq!(ids[0], pass);
+        assert_eq!(ids[1], confirm);
+        assert_eq!(ids[2], reveal_toggle_id(&pass));
+        assert_eq!(ids[3], reveal_toggle_id(&confirm));
+    }
 
     #[test]
     fn invalid_form_enter_stays_on_page() {
