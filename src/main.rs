@@ -407,9 +407,31 @@ impl Installer {
     pub(crate) fn zone_parts(&self, zone: &str) -> (String, String) {
         let (city, region) = system::zone_parts(zone);
         (
-            city,
+            self.localized_zone_city(zone).unwrap_or(&city).to_owned(),
             region.unwrap_or_else(|| self.tr("Coordinated Universal Time").to_owned()),
         )
+    }
+
+    fn localized_zone_city(&self, zone: &str) -> Option<&str> {
+        match zone {
+            "Europe/Warsaw" => Some(self.tr("Warsaw")),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn zone_matches(&self, zone: &str) -> bool {
+        system::zone_matches(
+            zone,
+            self.zone_countries.get(zone).map_or("", String::as_str),
+            self.localized_zone_city(zone).unwrap_or_default(),
+            &self.zone_search,
+        )
+    }
+
+    pub(crate) fn alongside_available(&self) -> bool {
+        self.disk
+            .and_then(|i| self.disks.get(i))
+            .is_some_and(|disk| disk.large_enough() && !disk.has_no_partition_table)
     }
 
     /// Why the current step cannot continue yet (None: it can).
@@ -627,6 +649,9 @@ impl Installer {
                 self.inspecting = false;
             }
             Message::DiskMode(alongside) => {
+                if alongside && !self.alongside_available() {
+                    return Task::none();
+                }
                 self.disk_mode = Some(alongside);
                 self.partition_choice = if alongside {
                     (!self.partition_choices.is_empty()).then_some(0)
@@ -643,7 +668,7 @@ impl Installer {
                 }
             }
             Message::InspectDisk => {
-                if self.inspecting || self.disks_busy {
+                if self.inspecting || self.disks_busy || !self.alongside_available() {
                     return Task::none();
                 }
                 if let Some(i) = self.disk {
@@ -660,7 +685,9 @@ impl Installer {
                 }
             }
             Message::PartitionChoices((disk, result)) => {
-                if self.disk.is_some_and(|i| self.disks[i].path == disk) {
+                if self.alongside_available()
+                    && self.disk.is_some_and(|i| self.disks[i].path == disk)
+                {
                     self.inspecting = false;
                     match result {
                         Ok(choices) => {

@@ -13,7 +13,6 @@ fn no_implicit_erase_and_late_probe_cannot_override_explicit_erase() {
         disk,
         Ok(vec![system::PartitionChoice {
             id: "a".repeat(64),
-            label: "Free space".into(),
             bytes: 32 << 30,
         }]),
     )));
@@ -86,4 +85,25 @@ fn reused_device_name_cannot_match_the_reviewed_disk() {
     let mut replacement = disk.clone();
     replacement.sequence += 1;
     assert!(!disk.same_device(&replacement));
+}
+
+#[test]
+fn disk_without_a_partition_table_requires_an_explicit_whole_disk_choice() {
+    let (mut app, _) = Installer::new(true);
+    app.step = Step::Disk;
+    app.disks[0].has_no_partition_table = true;
+    let _ = app.update(Message::Disk(0));
+    assert!(!app.alongside_available());
+    let _ = app.update(Message::DiskMode(true));
+    assert_eq!(app.disk_mode, None);
+    assert!(!app.inspecting);
+    assert!(app.blocker().is_some());
+
+    let _ = app.update(Message::DiskMode(false));
+    assert!(app.blocker().is_none());
+
+    let _ = app.update(Message::Disk(1));
+    assert!(app.alongside_available());
+    assert_eq!(app.disk_mode, None);
+    assert!(app.blocker().is_some());
 }

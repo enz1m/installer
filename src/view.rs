@@ -509,11 +509,30 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .action(plan.hostname.clone(), Message::Go(Step::Account))
             .into_element(),
     ];
-    let mut page = column![header(
-        "list-checks",
-        app.tr("Ready to Install"),
-        app.tr("Check your choices. Nothing has been changed yet.")
-    ),];
+    let install_notice = if let Some(i) = app.partition_choice {
+        let choice = &app.partition_choices[i];
+        enz_banner(app.tr("Install alongside the existing system"))
+            .body(app.trf(
+                "{0} for enzimOS. Existing partitions stay in place. enzimOS gets its own boot and system partitions.",
+                &[&system::human_size(choice.bytes)],
+            ))
+            .tone(BannerTone::Info)
+    } else {
+        enz_banner(app.trf(
+            "{0} will be erased",
+            &[&disk.map_or_else(|| app.tr("The disk").into(), |d| app.disk_title(d))],
+        ))
+        .body(app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed."))
+        .tone(BannerTone::Danger)
+    };
+    let mut page = column![
+        header(
+            "list-checks",
+            app.tr("Ready to Install"),
+            app.tr("Check your choices. Nothing has been changed yet.")
+        ),
+        install_notice.into_element(),
+    ];
     if uefi {
         page = page.push(
             enz_text(if app.disk_mode == Some(false) {
@@ -548,10 +567,6 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .control(enzui_widgets::switch::switch(app.check_media, Message::CheckMedia)
                 .id(iced::advanced::widget::Id::new("installer-check-media"))
                 .label(app.tr("Check the installation medium first")))
-            .into_element(),
-        enz_banner(if app.partition_choice.is_some() { app.tr("Install alongside the existing system").into() } else { app.trf("{0} will be erased", &[&disk.map_or_else(|| app.tr("The disk").into(), |d| app.disk_title(d))]) })
-            .body(if let Some(i)=app.partition_choice { crate::i18n::format(&app.localizer, "{} · {}. Existing partitions stay in place; enzimOS gets its own boot and system partitions.", &[("arg0", &(app.partition_choices[i].label)), ("arg1", &(system::human_size(app.partition_choices[i].bytes)))]) } else { app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed.").into() })
-            .tone(if app.partition_choice.is_some() { BannerTone::Info } else { BannerTone::Danger })
             .into_element(),
     ])
     .spacing(20.0)
@@ -789,10 +804,13 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
             ].spacing(12.0)).padding([0.0, 32.0]),
         );
     } else {
-        page = page.push(container(
-            enz_text(app.tr("Remove the installation medium before starting enzimOS."))
-                .tone(TextTone::Muted)
-        ).padding([0.0, 32.0]));
+        page = page.push(
+            container(
+                enz_text(app.tr("Remove the installation medium before starting enzimOS."))
+                    .tone(TextTone::Muted),
+            )
+            .padding([0.0, 32.0]),
+        );
     }
     page.push(Space::new().height(Length::Fill))
         .push(
@@ -875,10 +893,12 @@ fn network(app: &Installer) -> Element<'_, Message> {
                     app.tr("Connect an Ethernet cable")
                 });
             if !connected {
-                wired = wired.action(
-                    app.tr("Connect"),
-                    Message::NetworkWired(device.device.clone()),
-                ).enabled(!app.network_busy);
+                wired = wired
+                    .action(
+                        app.tr("Connect"),
+                        Message::NetworkWired(device.device.clone()),
+                    )
+                    .enabled(!app.network_busy);
             }
             body = body.push(enz_preferences_group(wired.into_element()).into_element());
         }
@@ -903,14 +923,15 @@ fn network(app: &Installer) -> Element<'_, Message> {
             } else if !ap.supported {
                 app.tr("Requires enterprise or legacy settings").into()
             } else {
-                format!(
-                    "{} · {}% signal",
-                    if ap.security == "--" || ap.security.is_empty() {
-                        app.tr("Open network")
-                    } else {
-                        &ap.security
-                    },
-                    ap.signal
+                let security = if ap.security == "--" || ap.security.is_empty() {
+                    app.tr("Open network")
+                } else {
+                    &ap.security
+                };
+                crate::i18n::format(
+                    &app.localizer,
+                    "{0} · {1}% signal",
+                    &[("arg0", &security), ("arg1", &ap.signal)],
                 )
             };
             let mut row = enz_preferences_row(&ap.ssid)
@@ -1027,9 +1048,13 @@ fn step_mark<'a>(app: &Installer) -> iced::Element<'a, Message> {
     if step == Step::Welcome {
         enzimos_mark(40.0)
     } else {
-        let icon = if step == Step::Network && app.network.devices.iter().any(|device| {
-            device.kind == "ethernet" && device.state == "connected"
-        }) {
+        let icon = if step == Step::Network
+            && app
+                .network
+                .devices
+                .iter()
+                .any(|device| device.kind == "ethernet" && device.state == "connected")
+        {
             "network"
         } else {
             step.icon()

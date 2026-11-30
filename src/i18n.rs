@@ -98,6 +98,28 @@ pub(crate) fn decimal(digits: &str) -> String {
 
 #[rustfmt::skip]
 const MESSAGES: &[(&str, &str)] = &[
+    ("No existing partitions were found on this disk.", "app-disk-no-partition-table"),
+    ("{0} for enzimOS. Existing partitions stay in place. enzimOS gets its own boot and system partitions.", "app-alongside-review-space"),
+    ("Warsaw", "app-warsaw"),
+    ("{0} · {1}% signal", "app-network-signal"),
+    ("Please wait for the connection check.", "app-wait-connection"),
+    ("Choose how to use this disk.", "app-choose-disk-use"),
+    ("Choose space for enzimOS, or use another disk.", "app-choose-alongside-space"),
+    ("Restart the installer in UEFI mode to install alongside another system.", "app-alongside-needs-uefi"),
+    ("Secure Boot", "app-secure-boot"),
+    ("Enroll the machine key at the first restart", "app-enroll-machine-key-first"),
+    ("Enroll your machine key at restart", "app-enroll-machine-key"),
+    ("Remove the install medium. In MokManager, choose Enroll key from disk and select ENROLL_THIS_KEY.cer in the installed drive’s top folder. Check the fingerprint before enrolling.", "app-mok-instructions"),
+    ("Unlock the disk with your passphrase at the first boot, then sign in to finish TPM unlock setup in Welcome.", "app-first-boot-tpm"),
+    ("Use a machine key to verify enzimOS at startup. Enroll it at the first restart.", "app-use-machine-key"),
+    ("Recovery key saved", "app-recovery-key-saved"),
+    ("Write down this recovery key and store it away from this computer.", "app-store-recovery-key"),
+    ("I saved my recovery key", "app-confirm-recovery-key"),
+    ("A recovery key could not be generated. Turn Secure Boot off and on to try again.", "app-key-generation-failed"),
+    ("Use the recovery key if you forget your passphrase.", "app-forgotten-passphrase"),
+    ("Enable encryption to install with Secure Boot.", "app-secure-boot-needs-encryption"),
+    ("Enable Secure Boot to continue installing from this boot session.", "app-secure-boot-required"),
+    ("Save the recovery key before continuing.", "app-save-recovery-key-first"),
     ("enzimOS becomes the default boot entry.", "app-fresh-default-boot"),
     ("Remove the installation medium before starting enzimOS.", "app-finish-remove-medium"),
     ("Before installing alongside Windows", "app-bitlocker-warning-title"),
@@ -299,7 +321,7 @@ const MESSAGES: &[(&str, &str)] = &[
 mod tests {
     use super::*;
     #[test]
-    fn bundled_spanish_messages_resolve_without_hidden_fallback() {
+    fn spanish_language_selection_preserves_choices_and_catalogs_resolve_without_fallback() {
         let (mut app, _) = crate::Installer::new(true);
         app.keyboard_touched = true;
         app.zone_touched = true;
@@ -318,7 +340,6 @@ mod tests {
         assert_eq!((app.keyboard, app.zone.clone(), app.disk), choices);
         let _ = app.update(crate::Message::Language(usize::MAX));
         assert_eq!(app.language, spanish);
-        let localizer = for_locale("es_MX.UTF-8");
         let mut arguments = Arguments::new();
         let resources = include_str!("../assets/locales/en-US.ftl");
         let mut rest = resources;
@@ -331,11 +352,14 @@ mod tests {
             }
             rest = tail;
         }
-        for (_, key) in MESSAGES {
-            let message = localizer.resolve(key, Some(&arguments));
-            assert!(message.errors.is_empty(), "{key}: {:?}", message.errors);
-            assert_eq!(message.locale.as_deref(), Some("es"), "{key}");
-            assert!(!message.value.is_empty(), "{key}");
+        for (locale, language) in [("es_MX.UTF-8", "es"), ("pl_PL.UTF-8", "pl")] {
+            let localizer = for_locale(locale);
+            for (_, key) in MESSAGES {
+                let message = localizer.resolve(key, Some(&arguments));
+                assert!(message.errors.is_empty(), "{key}: {:?}", message.errors);
+                assert_eq!(message.locale.as_deref(), Some(language), "{key}");
+                assert!(!message.value.is_empty(), "{key}");
+            }
         }
     }
 }

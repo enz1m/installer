@@ -87,13 +87,7 @@ fn choices(app: &Installer) -> Vec<(Message, bool)> {
         Step::Timezone => app
             .zones
             .iter()
-            .filter(|z| {
-                system::zone_matches(
-                    z,
-                    app.zone_countries.get(*z).map_or("", String::as_str),
-                    &app.zone_search,
-                )
-            })
+            .filter(|z| app.zone_matches(z))
             .map(|z| (Message::Zone(z.clone()), *z == app.zone))
             .collect(),
         Step::Network if !app.network_busy => app
@@ -113,10 +107,10 @@ fn choices(app: &Installer) -> Vec<(Message, bool)> {
                 .map(|(i, _)| (Message::Disk(i), app.disk == Some(i)))
                 .collect();
             if app.disk.is_some() {
-                values.extend([
-                    (Message::DiskMode(true), app.disk_mode == Some(true)),
-                    (Message::DiskMode(false), app.disk_mode == Some(false)),
-                ]);
+                if app.alongside_available() {
+                    values.push((Message::DiskMode(true), app.disk_mode == Some(true)));
+                }
+                values.push((Message::DiskMode(false), app.disk_mode == Some(false)));
                 if app.disk_mode == Some(true) {
                     values.extend(app.partition_choices.iter().enumerate().map(|(i, _)| {
                         (Message::Partition(Some(i)), app.partition_choice == Some(i))
@@ -338,8 +332,10 @@ mod tests {
         let pass = Id::new("installer-passphrase");
         let confirm = Id::new("installer-passphrase-confirm");
         let mut ids = vec![
-            pass.clone(), reveal_toggle_id(&pass),
-            confirm.clone(), reveal_toggle_id(&confirm),
+            pass.clone(),
+            reveal_toggle_id(&pass),
+            confirm.clone(),
+            reveal_toggle_id(&confirm),
         ];
         password_tab_order(&mut ids);
         assert_eq!(ids[0], pass);

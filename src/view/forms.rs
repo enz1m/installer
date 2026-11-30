@@ -81,13 +81,7 @@ pub(super) fn timezone(app: &Installer, list_height: f32) -> Element<'_, Message
     let zones = app
         .zones
         .iter()
-        .filter(|z| {
-            system::zone_matches(
-                z,
-                app.zone_countries.get(*z).map_or("", String::as_str),
-                &app.zone_search,
-            )
-        })
+        .filter(|z| app.zone_matches(z))
         .map(|zone| {
             let (city, region) = app.zone_parts(zone);
             let row = enz_sidebar_row(city, Message::Zone(zone.clone()))
@@ -190,10 +184,16 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
     ]
     .spacing(20.0);
     if let Some(d) = app.disk.map(|i| &app.disks[i]).filter(|d| d.large_enough()) {
-        let option = |alongside, icon, title: &str, detail: &str| -> Element<'_, Message> {
+        let alongside_available = app.alongside_available();
+        let option = |alongside: bool, icon, title: &str, detail: &str| -> Element<'_, Message> {
+            let enabled = !alongside || alongside_available;
             let selected = app.disk_mode == Some(alongside);
             let mut top = row![
-                enz_icon(icon).size(24.0).tint_theme_accent(),
+                enz_icon(icon).size(24.0).tint_theme_tone(if enabled {
+                    IconTone::Accent
+                } else {
+                    IconTone::Muted
+                }),
                 Space::new().width(Length::Fill)
             ]
             .height(26.0)
@@ -201,14 +201,14 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
             if selected {
                 top = top.push(enz_icon("circle-check").size(20.0).tint_theme_accent());
             }
-            enzui_widgets::focus_button::focus_button(
+            enzui_widgets::focus_button::focus_button_maybe(
                 column![
                     top,
                     enz_text(title).size(TextSize::Title3),
                     enz_text(detail).tone(TextTone::Muted),
                 ]
                 .spacing(12.0),
-                Message::DiskMode(alongside),
+                enabled.then_some(Message::DiskMode(alongside)),
             )
             .padding(20.0)
             .width(Length::Fill)
@@ -254,7 +254,11 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                     true,
                     "columns-2",
                     app.tr("Keep existing systems"),
-                    app.tr("Install in available space and choose your system at startup.")
+                    if alongside_available {
+                        app.tr("Install in available space and choose your system at startup.")
+                    } else {
+                        app.tr("No existing partitions were found on this disk.")
+                    }
                 ))
                 .width(Length::Fill),
                 container(option(
@@ -273,7 +277,10 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
             } else if !app.partition_status.is_empty() {
                 page = page.push(
                     enz_banner(app.tr("Space could not be prepared"))
-                        .body(&app.partition_status)
+                        .body(crate::i18n::translate(
+                            &app.localizer,
+                            &app.partition_status,
+                        ))
                         .tone(BannerTone::Info)
                         .into_element(),
                 );

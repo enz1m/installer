@@ -37,6 +37,7 @@ pub(crate) struct Disk {
     pub(crate) removable: bool,
     pub(crate) sequence: u64,
     pub(crate) serial: String,
+    pub(crate) has_no_partition_table: bool,
 }
 
 impl Disk {
@@ -119,6 +120,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 removable: false,
                 sequence: 1,
                 serial: String::new(),
+                has_no_partition_table: false,
             },
             Disk {
                 path: "/dev/sda".into(),
@@ -129,6 +131,7 @@ pub(crate) fn disks(demo: bool) -> Vec<Disk> {
                 removable: false,
                 sequence: 2,
                 serial: String::new(),
+                has_no_partition_table: false,
             },
         ];
     }
@@ -152,6 +155,11 @@ fn idle_storage(row: &serde_json::Value) -> bool {
         && row["mountpoints"]
             .as_array()
             .is_none_or(|points| points.iter().all(|point| point.is_null() || point == ""))
+}
+
+fn has_no_partition_table(row: &serde_json::Value) -> bool {
+    row.get("pttype").is_some_and(serde_json::Value::is_null)
+        && row["children"].as_array().is_none_or(Vec::is_empty)
 }
 
 fn discover() -> Option<Vec<Disk>> {
@@ -182,7 +190,7 @@ fn discover() -> Option<Vec<Disk>> {
             "-b",
             "--tree",
             "-o",
-            "PATH,SIZE,MODEL,TRAN,RM,RO,TYPE,SERIAL,WWN,DISK-SEQ,MOUNTPOINTS",
+            "PATH,SIZE,MODEL,TRAN,RM,RO,TYPE,SERIAL,WWN,DISK-SEQ,MOUNTPOINTS,PTTYPE",
         ],
     ))
     .ok()?;
@@ -206,6 +214,7 @@ fn discover() -> Option<Vec<Disk>> {
                 Some(Disk {
                     sequence: row["disk-seq"].as_u64().filter(|sequence| *sequence > 0)?,
                     minimum_bytes,
+                    has_no_partition_table: has_no_partition_table(row),
                     bytes: row["size"]
                         .as_u64()
                         .or_else(|| row["size"].as_str()?.parse().ok())?,
@@ -382,8 +391,8 @@ pub(crate) fn zone_countries() -> std::collections::HashMap<String, String> {
     )
 }
 
-pub(crate) fn zone_matches(zone: &str, country: &str, query: &str) -> bool {
-    let haystack = format!("{} {}", zone.replace('_', " "), country).to_lowercase();
+pub(crate) fn zone_matches(zone: &str, country: &str, local_city: &str, query: &str) -> bool {
+    let haystack = format!("{} {country} {local_city}", zone.replace('_', " ")).to_lowercase();
     query
         .to_lowercase()
         .replace('_', " ")
@@ -892,21 +901,25 @@ mod country_search_tests {
         assert!(zone_matches(
             "Europe/Dublin",
             &index["Europe/Dublin"],
+            "",
             "Ireland"
         ));
         assert!(zone_matches(
             "Europe/Dublin",
             &index["Europe/Dublin"],
+            "",
             " dublin IRELAND "
         ));
         assert!(!zone_matches(
             "Europe/Dublin",
             &index["Europe/Dublin"],
+            "",
             "Germany"
         ));
         assert!(zone_matches(
             "Europe/Berlin",
             &index["Europe/Berlin"],
+            "",
             "Denmark"
         ));
     }
@@ -915,7 +928,6 @@ mod country_search_tests {
 #[derive(Debug, Clone)]
 pub(crate) struct PartitionChoice {
     pub(crate) id: String,
-    pub(crate) label: String,
     pub(crate) bytes: u64,
 }
 pub(crate) async fn partition_choices(
@@ -927,7 +939,6 @@ pub(crate) async fn partition_choices(
             disk,
             Ok(vec![PartitionChoice {
                 id: "a".repeat(64),
-                label: "Use unallocated space".into(),
                 bytes: 64 * 1024 * 1024 * 1024,
             }]),
         );
@@ -959,7 +970,6 @@ pub(crate) async fn partition_choices(
             .filter_map(|p| {
                 Some(PartitionChoice {
                     id: p["id"].as_str()?.to_owned(),
-                    label: p["label"].as_str()?.to_owned(),
                     bytes: p["size"].as_u64()? * p["sector"].as_u64()?,
                 })
             })

@@ -85,6 +85,7 @@ fn active_installation_cannot_be_reset() {
 fn secure_boot_requires_a_saved_recovery_key_on_both_layouts() {
     let (mut app, _) = Installer::new(true);
     app.secure_boot_available = true;
+    let _ = app.update(Message::Disk(0));
     app.passphrase = "disk passphrase".into();
     app.passphrase_confirm = "disk passphrase".into();
     app.host = "enzimos-test".into();
@@ -125,4 +126,21 @@ fn secure_boot_requires_a_saved_recovery_key_on_both_layouts() {
         app.step_blocker(Step::Encryption),
         Some("Save the recovery key before continuing.")
     );
+}
+
+#[test]
+fn warsaw_matches_its_polish_and_iana_names() {
+    let (mut app, _) = Installer::new(true);
+    let language = system::LANGUAGES
+        .iter()
+        .position(|(_, locale, ..)| locale.starts_with("pl_"))
+        .unwrap();
+    let _ = app.update(Message::Language(language));
+    for query in ["warszawa", "Warsaw"] {
+        app.zone_search = query.into();
+        assert!(app.zone_matches("Europe/Warsaw"));
+        assert!(!app.zone_matches("Europe/Berlin"));
+    }
+    assert_eq!(app.zone_parts("Europe/Warsaw").0, "Warszawa");
+    assert_eq!(app.plan().timezone, "Europe/Warsaw");
 }
