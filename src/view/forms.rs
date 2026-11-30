@@ -386,7 +386,7 @@ pub(super) fn encryption(app: &Installer) -> Element<'_, Message> {
             )
             .padding([0.0, 12.0]),
         );
-        if app.secure_boot_available && app.disk_mode == Some(false) {
+        if app.secure_boot_available && app.disk_mode.is_some() {
             encryption = encryption.push(
                 enz_preferences_row(app.tr("Secure Boot"))
                     .subtitle(app.tr("Use a machine key to verify enzimOS at startup. Enroll it at the first restart."))

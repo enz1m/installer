@@ -82,7 +82,7 @@ fn active_installation_cannot_be_reset() {
 }
 
 #[test]
-fn secure_boot_requires_a_saved_recovery_key_and_refuses_alongside() {
+fn secure_boot_requires_a_saved_recovery_key_on_both_layouts() {
     let (mut app, _) = Installer::new(true);
     app.secure_boot_available = true;
     app.passphrase = "disk passphrase".into();
@@ -111,11 +111,18 @@ fn secure_boot_requires_a_saved_recovery_key_and_refuses_alongside() {
     assert!(!format!("{:?}", app.plan()).contains(key.as_str()));
 
     let _ = app.update(Message::DiskMode(true));
-    assert!(!app.secure_boot && app.recovery_key.is_empty() && !app.recovery_key_saved);
-    let _ = app.update(Message::SecureBoot(true));
-    assert!(!app.secure_boot);
+    assert!(app.secure_boot && app.recovery_key_saved);
+    assert_eq!(app.recovery_key, key);
+    assert_eq!(app.step_blocker(Step::Encryption), None);
+    let _ = app.update(Message::SecureBoot(false));
     assert_eq!(
         app.step_blocker(Step::Encryption),
-        Some("Keeping existing systems is not available with Secure Boot yet. Use the entire disk instead.")
+        Some("Enable Secure Boot to continue installing from this boot session.")
+    );
+    let _ = app.update(Message::SecureBoot(true));
+    assert!(app.secure_boot && app.recovery_key.len() == 71);
+    assert_eq!(
+        app.step_blocker(Step::Encryption),
+        Some("Save the recovery key before continuing.")
     );
 }

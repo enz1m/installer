@@ -194,3 +194,5 @@ app-uefi-default-boot = enzimOS será el sistema predeterminado. Su menú de arr
 
 app-fresh-default-boot = enzimOS será la opción de arranque predeterminada.
 app-finish-remove-medium = Retira el medio de instalación antes de iniciar enzimOS.
+app-bitlocker-warning-title = Antes de instalar junto a Windows
+app-bitlocker-warning-body = Si Windows usa BitLocker, ten a mano su clave de recuperación. Si una actualización de Windows cambia las listas de claves de Arranque seguro, enzimOS puede pedirte la frase de contraseña del disco o la clave de recuperación. Después de iniciar sesión, vuelve a configurar el desbloqueo con TPM en Ajustes › Privacidad y seguridad › Desbloqueo del disco.

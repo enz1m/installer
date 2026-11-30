@@ -100,6 +100,8 @@ pub(crate) fn decimal(digits: &str) -> String {
 const MESSAGES: &[(&str, &str)] = &[
     ("enzimOS becomes the default boot entry.", "app-fresh-default-boot"),
     ("Remove the installation medium before starting enzimOS.", "app-finish-remove-medium"),
+    ("Before installing alongside Windows", "app-bitlocker-warning-title"),
+    ("If Windows uses BitLocker, have its recovery key ready. Windows updates that change the Secure Boot key lists can make enzimOS ask for its disk passphrase or recovery key. After signing in, set up TPM unlock again in Settings › Privacy & Security › Disk unlock.", "app-bitlocker-warning-body"),
     ("enzimOS becomes the default. Its boot menu still offers other available systems.", "app-uefi-default-boot"),
     ("No suitable unallocated space was found. To make space, shrink the Windows partition in Windows Disk Management or use your current system’s disk tools, then restart the installer.", "app-make-unallocated-space"),
     ("Sensitive installation inputs need cleanup", "app-sensitive-cleanup-title"),

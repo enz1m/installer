@@ -440,9 +440,6 @@ impl Installer {
                 _ => None,
             },
             Step::Encryption => match () {
-                () if self.secure_boot_available && self.disk_mode == Some(true) => {
-                    Some("Keeping existing systems is not available with Secure Boot yet. Use the entire disk instead.")
-                }
                 () if self.secure_boot_available && !self.encrypt => {
                     Some("Enable encryption to install with Secure Boot.")
                 }
@@ -630,9 +627,6 @@ impl Installer {
                 self.inspecting = false;
             }
             Message::DiskMode(alongside) => {
-                if alongside {
-                    let _ = self.update(Message::SecureBoot(false));
-                }
                 self.disk_mode = Some(alongside);
                 self.partition_choice = if alongside {
                     (!self.partition_choices.is_empty()).then_some(0)
@@ -753,7 +747,7 @@ impl Installer {
             }
             Message::SecureBoot(on)
                 if !on
-                    || (self.secure_boot_available && self.encrypt && self.disk_mode == Some(false)) =>
+                    || (self.secure_boot_available && self.encrypt && self.disk_mode.is_some()) =>
             {
                 self.secure_boot = on;
                 self.recovery_key_saved = false;

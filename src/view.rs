@@ -524,6 +524,14 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .tone(TextTone::Muted),
         );
     }
+    if app.secure_boot && app.partition_choice.is_some() {
+        page = page.push(
+            enz_banner(app.tr("Before installing alongside Windows"))
+                .body(app.tr("If Windows uses BitLocker, have its recovery key ready. Windows updates that change the Secure Boot key lists can make enzimOS ask for its disk passphrase or recovery key. After signing in, set up TPM unlock again in Settings › Privacy & Security › Disk unlock."))
+                .tone(BannerTone::Warning)
+                .into_element(),
+        );
+    }
     page.extend([
         enz_preferences_group(rows).title(app.tr("Region")).into_element(),
         if compact {

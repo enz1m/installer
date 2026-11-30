@@ -195,3 +195,5 @@ app-uefi-default-boot = enzimOS becomes the default. Its boot menu still offers 
 
 app-fresh-default-boot = enzimOS becomes the default boot entry.
 app-finish-remove-medium = Remove the installation medium before starting enzimOS.
+app-bitlocker-warning-title = Before installing alongside Windows
+app-bitlocker-warning-body = If Windows uses BitLocker, have its recovery key ready. Windows updates that change the Secure Boot key lists can make enzimOS ask for its disk passphrase or recovery key. After signing in, set up TPM unlock again in Settings › Privacy & Security › Disk unlock.
