@@ -783,8 +783,9 @@ fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
         page = page.push(
             container(column![
                 enz_text(app.tr("Enroll your machine key at restart")).size(TextSize::Title2),
-                enz_text(app.tr("Remove the install medium. In MokManager choose Enroll key from disk, then EFI → enzimos → owner.cer. Check the fingerprint before confirming enrollment.")),
+                enz_text(app.tr("Remove the install medium. In MokManager, choose Enroll key from disk and select ENROLL_THIS_KEY.cer in the installed drive’s top folder. Check the fingerprint before enrolling.")),
                 enz_text(fingerprint.as_str()),
+                enz_text(app.tr("Unlock the disk with your passphrase at the first boot, then sign in to finish TPM unlock setup in Welcome.")),
             ].spacing(12.0)).padding([0.0, 32.0]),
         );
     } else {
