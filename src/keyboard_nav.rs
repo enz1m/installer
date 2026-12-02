@@ -139,10 +139,7 @@ pub(crate) fn focused(
             .position(|(m, _)| choice_id(m).as_ref() == Some(id))
     });
     if key == Named::Enter {
-        // A focused button/field owns Enter. Choice rows already selected their
-        // value; they can now continue. Never submit twice or bypass blockers.
-        // Installation requires explicitly activating its button. A delayed
-        // Enter from the previous page must leave the review open.
+        // A delayed Enter from the preceding page must never start installation.
         if app.step < Step::Review && (at.is_some() || !captured) {
             return app.update(Message::Next);
         }
@@ -154,7 +151,7 @@ pub(crate) fn focused(
         });
     if focus.is_some() && at.is_none() && !from_search {
         return Task::none();
-    } // text cursor / other control
+    }
     if let Some(i) = at {
         let group = std::mem::discriminant(&values[i].0);
         values.retain(|(m, _)| std::mem::discriminant(m) == group);
@@ -184,8 +181,7 @@ pub(crate) fn focused(
     Task::batch([app.update(message), focus_visible(id)])
 }
 
-// Choice lists are one Tab stop; arrows move within the list. This keeps a
-// country list from requiring hundreds of Tab presses to reach Continue.
+// One tab stop lets users leave a long choice list without visiting every row.
 fn tab(app: &Installer, backwards: bool) -> Task<Message> {
     let values = choices(app);
     let mut stops = vec![];
@@ -317,7 +313,6 @@ pub(crate) fn page_focus(app: &Installer) -> Task<Message> {
     })
 }
 
-// Framework operation reveals through all actual enclosing viewports.
 fn focus_visible(id: Id) -> Task<Message> {
     iced::advanced::widget::operate(enzui_core::focus::focus_and_reveal_id(id))
 }

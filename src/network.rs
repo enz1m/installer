@@ -70,7 +70,6 @@ pub(crate) async fn request(demo: bool, request: Value) -> Result<State, String>
     if demo {
         tokio::time::sleep(std::time::Duration::from_millis(350)).await;
         let connected = matches!(request["action"].as_str(), Some("wifi" | "wired"));
-        // Captures of the failure notice: a demo connection attempt fails.
         if connected && std::env::var_os("ENZIMOS_INSTALLER_DEMO_NETWORK_ERROR").is_some() {
             return Err("Network service is unavailable. You can continue offline.".into());
         }

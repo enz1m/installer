@@ -3,7 +3,6 @@
 use super::*;
 
 impl Step {
-    /// Ordered setup steps.
     pub(crate) const LISTED: [Step; 9] = [
         Step::Welcome,
         Step::Region,

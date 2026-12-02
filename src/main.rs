@@ -434,7 +434,6 @@ impl Installer {
             .is_some_and(|disk| disk.large_enough() && !disk.has_no_partition_table)
     }
 
-    /// Why the current step cannot continue yet (None: it can).
     pub(crate) fn blocker(&self) -> Option<&'static str> {
         if self.step == Step::Review {
             return self.blocker_before(Step::Review);
@@ -958,7 +957,6 @@ impl Installer {
                     self.network_selection = Some(i);
                     self.network_password.clear();
                     self.network_error.clear();
-                    // Typing goes straight into the password that opened under the network.
                     return iced::advanced::widget::operate(
                         iced::advanced::widget::operation::focusable::focus(
                             iced::advanced::widget::Id::new("installer-network-password"),
@@ -1097,7 +1095,7 @@ fn main() -> iced::Result {
         .expect("BUG: static application id");
     let mut settings = identity.window_settings(LAYOUT);
     settings.size = iced::Size::new(1080.0, 740.0);
-    // Small: a compositor honours the minimum even past the screen edge (old 1366x768 panels at 2x).
+    // The compositor can honor a minimum larger than the logical output.
     settings.min_size = Some(iced::Size::new(480.0, 320.0));
     enzui_widgets::app_setup::run_with_traversal(
         iced::application(move || Installer::new(demo), Installer::update, view::view)

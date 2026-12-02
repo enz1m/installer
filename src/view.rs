@@ -24,7 +24,6 @@ use crate::system;
 use crate::{Field, Installer, LAYOUT, Message, Outcome, Step};
 
 const PAGE_WIDTH: f32 = 960.0;
-/// The setup footer below the page divider: the step strip and the buttons.
 const FOOTER_HEIGHT: f32 = 125.0;
 
 mod forms;
@@ -54,7 +53,6 @@ fn localized_view(app: &Installer) -> Element<'_, Message> {
         .breakpoints(app.theme_tokens().breakpoints)
         .titlebar(|| titlebar(app))
         .into_element();
-    // Notices float above the footer (step strip and buttons), clear of Continue.
     let shell = enz_toast_layer(
         shell,
         network_notice(app),
@@ -85,8 +83,7 @@ fn localized_view(app: &Installer) -> Element<'_, Message> {
     .into_element()
 }
 
-/// A failed network request, as a dismissible notice in the bottom-right
-/// corner of the network page. It stays until dismissed or the next request.
+// The notice persists until dismissal or the next network request.
 fn network_notice(app: &Installer) -> Option<Element<'_, Message>> {
     (app.step == Step::Network && !app.network_error.is_empty()).then(|| {
         enz_notice_stack(vec![
@@ -198,7 +195,6 @@ fn content(app: &Installer) -> Element<'_, Message> {
 
 fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
     let compact = size.width < 900.0 || size.height < 650.0;
-    // Lists run down to the footer divider: page chrome above them plus the footer below.
     let list_height = (size.height - 252.0).max(140.0);
     if app.step == Step::Finished {
         return finished(app, compact);
@@ -260,7 +256,6 @@ fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
     layout.height(Length::Fill).into()
 }
 
-/// Keep the current step visible; omitted neighbours get real edge fades.
 pub(crate) fn step_window(current: usize, width: f32) -> (usize, usize) {
     let total = Step::LISTED.len();
     // Every chip fits without the edge fades; only a partial strip reserves room for them.
@@ -464,7 +459,6 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
         enz_preferences_row(app.tr("Disk"))
             .icon("hard-drive")
             .subtitle(disk.map(|d| app.disk_detail(d)).unwrap_or_default())
-            // A disk without a model is already named by its size.
             .action(
                 disk.map(|d| if d.model().is_some() {
                     format!("{} · {}", app.disk_title(d), system::human_size(d.bytes))
@@ -723,7 +717,6 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
             .width(Length::Fill)
             .id("install-terminal")
             .style(|theme, status| {
-                // A quiet scroller that belongs on the dark panel.
                 let mut style = iced::widget::scrollable::default(theme, status);
                 for rail in [&mut style.vertical_rail, &mut style.horizontal_rail] {
                     rail.background = None;
@@ -751,7 +744,6 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
     page.into()
 }
 
-/// A light, chromeless button for the dark output panel's header.
 fn terminal_button<'a>(icon: &'a str, label: &'a str, message: Message) -> Element<'a, Message> {
     let ink = iced::Color::from_rgb8(214, 222, 228);
     iced::widget::button(
@@ -938,7 +930,6 @@ fn network(app: &Installer) -> Element<'_, Message> {
                 .icon(if ap.active { "circle-check" } else { "wifi" })
                 .subtitle(detail)
                 .id(crate::keyboard_nav::choice_id(&Message::NetworkSelect(i)).unwrap());
-            // The whole row joins; the chevron is the row's own affordance.
             if !ap.active {
                 row = row
                     .action("", Message::NetworkSelect(i))
@@ -946,9 +937,7 @@ fn network(app: &Installer) -> Element<'_, Message> {
             }
             networks = networks.push(row.into_element());
             if selected && !ap.active {
-                // The password opens right under the network it belongs to.
                 let secure = !ap.security.is_empty() && ap.security != "--";
-                // One line: the password, then a compact accent action beside it.
                 let connect = enz_button(
                     if secure {
                         app.tr("Connect")
@@ -1024,10 +1013,8 @@ fn network(app: &Installer) -> Element<'_, Message> {
     .into()
 }
 
-/// The small enzimOS mark (enzimos-icons `brand/`), monochrome.
 const ENZIMOS_MARK: &[u8] = include_bytes!("../assets/enzimos-mark.svg");
 
-/// The enzimOS mark in the brand's two tones: ink #1C1C1C on light, paper #F1F0EE on dark.
 fn enzimos_mark<'a>(size: f32) -> iced::Element<'a, Message> {
     enzui_widgets::icon::enz_icon_from_handle(iced::widget::svg::Handle::from_memory(ENZIMOS_MARK))
         .size(size)
@@ -1041,8 +1028,6 @@ fn enzimos_mark<'a>(size: f32) -> iced::Element<'a, Message> {
         .into()
 }
 
-/// The step's header glyph: the enzimOS mark on Welcome, where the installer
-/// introduces the system, and the step's own icon in the accent elsewhere.
 fn step_mark<'a>(app: &Installer) -> iced::Element<'a, Message> {
     let step = app.step;
     if step == Step::Welcome {

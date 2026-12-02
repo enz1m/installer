@@ -163,8 +163,7 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                             .enabled(d.large_enough())
                             .into_element(),
                     );
-                // The whole row picks the disk, not only the radio at its far
-                // edge; the radio stays the keyboard and accessibility target.
+                // The radio retains keyboard focus and the accessible control for its row.
                 if d.large_enough() {
                     iced::widget::mouse_area(row.into_element())
                         .on_press(Message::Disk(i))

@@ -302,8 +302,7 @@ pub(crate) fn apply_keyboard(xkb: &'static str) {
                 .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
                 .unwrap_or_default()
         };
-        // User and computer names must be ASCII: a non-Latin layout alone left no
-        // way to type them. Pair it with US and an Alt+Shift switch.
+        // Pair non-Latin layouts with US so users can type ASCII account and host names.
         let (layout, options) = if matches!(xkb, "ru" | "ua") {
             (format!("us,{xkb}"), "grp:alt_shift_toggle")
         } else {
@@ -411,7 +410,7 @@ pub(crate) fn zone_parts(zone: &str) -> (String, Option<String>) {
     }
 }
 
-/// Validation mirrors the backend's own checks, so the UI refuses before the backend would.
+// Match the backend's account validation.
 pub(crate) fn valid_user(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c == '_')
@@ -428,7 +427,6 @@ pub(crate) fn valid_host(name: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// A user name derived from a full name ("Anna Kovács" -> "anna").
 pub(crate) fn derive_user(full_name: &str) -> String {
     let first = full_name.split_whitespace().next().unwrap_or("");
     let mut out: String = first
@@ -479,7 +477,6 @@ pub(crate) fn strength(password: &str) -> (&'static str, f32) {
     }
 }
 
-/// Everything the user chose.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Plan {
     pub(crate) partition_plan: String,
@@ -503,8 +500,7 @@ pub(crate) struct Plan {
 impl Plan {
     /// The backend's answers format: one KEY=VALUE per line, no quoting.
     pub(crate) fn answers(&self) -> Result<Zeroizing<String>, String> {
-        // The same limits the backend enforces, so a refusal never appears only
-        // after Install is pressed (where the only way out is starting over).
+        // Match the backend's input limits so invalid answers cannot reach the worker.
         let clean = |label: &str, value: &str| {
             if value.chars().any(char::is_control) {
                 Err(format!(
@@ -625,9 +621,7 @@ pub(crate) fn new_recovery_key() -> std::io::Result<Secret> {
     Ok(key.into())
 }
 
-/// The installation's visible stages, matched against the backend's `==>` lines. The
-/// first two come from the installer itself; the rest are phase markers the package
-/// worker prints, which the installer forwards from the worker's journal.
+// Stage markers come from the installer and the package worker's journal.
 pub(crate) const STAGES: &[(&str, &str)] = &[
     ("Preparing the disk", "creating the enzimOS layout"),
     (
@@ -780,9 +774,7 @@ async fn run_backend(
     let mut last = String::new();
     let mut last_error = String::new();
     let mut passed = false;
-    // Read both streams to their end: the backend prints its failure reason on
-    // stderr just before exiting, and stopping at stdout's end lost it about
-    // half of the time (and spun on an already-closed stderr).
+    // The backend can emit the failure reason after closing stdout.
     let (mut out_open, mut err_open) = (true, true);
     let mut exit_status = None;
     let mut grace = Box::pin(tokio::time::sleep(Duration::from_secs(86400 * 365)));
