@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Entsperren Sie den Datenträger mit Ihrer Passphrase und melden Sie sich dann an.
 app-key-fingerprint-ebea91 = Schlüssel-Fingerabdruck:
 app-power-command-failed-b8828a = Energiebefehl fehlgeschlagen
+app-restart-before-trying-again-09ce79 = Vor einem neuen Versuch neu starten
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = Das Installationsprogramm wurde angehalten, während es diesen Datenträger verändert hat. Der Datenträger kann daher teilweise verändert sein. Bis zu einem Neustart schreibt es nicht erneut darauf. Starten Sie vom Installationsmedium neu, wählen Sie dann den Datenträger aus und prüfen Sie den Plan erneut.

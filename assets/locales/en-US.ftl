@@ -231,3 +231,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Unlock the disk with your passphrase, then sign in.
 app-key-fingerprint-ebea91 = Key fingerprint:
 app-power-command-failed-b8828a = Power command failed
+app-restart-before-trying-again-09ce79 = Restart before trying again
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = The installer stopped while it was changing this disk, so the disk may be partly changed. It won't write to the disk again until the computer restarts. Restart from the installation medium, then choose the disk and review the plan again.

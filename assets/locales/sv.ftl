@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Lås upp disken med din lösenfras och logga sedan in.
 app-key-fingerprint-ebea91 = Nyckelns fingeravtryck:
 app-power-command-failed-b8828a = Strömkommandot misslyckades
+app-restart-before-trying-again-09ce79 = Starta om innan du försöker igen
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = Installationsprogrammet stoppades medan det ändrade den här disken, så disken kan vara delvis ändrad. Det skriver inte till disken igen förrän datorn har startats om. Starta om från installationsmediet, välj sedan disken och granska planen igen.

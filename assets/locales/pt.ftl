@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Desbloqueie o disco com sua frase secreta e depois entre.
 app-key-fingerprint-ebea91 = Impressão digital da chave:
 app-power-command-failed-b8828a = Falha no comando de energia
+app-restart-before-trying-again-09ce79 = Reinicie antes de tentar novamente
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = O instalador parou enquanto alterava este disco, então ele pode estar parcialmente alterado. Ele não gravará no disco novamente até o computador ser reiniciado. Reinicie pela mídia de instalação, escolha o disco e revise o plano novamente.

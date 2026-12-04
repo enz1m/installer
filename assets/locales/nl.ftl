@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Ontgrendel de schijf met uw wachtwoordzin en meld u daarna aan.
 app-key-fingerprint-ebea91 = Vingerafdruk van sleutel:
 app-power-command-failed-b8828a = Energieopdracht mislukt
+app-restart-before-trying-again-09ce79 = Start opnieuw op voordat u het opnieuw probeert
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = Het installatieprogramma stopte terwijl het deze schijf wijzigde, dus de schijf kan gedeeltelijk gewijzigd zijn. Het schrijft er pas weer naar nadat de computer opnieuw is opgestart. Start opnieuw op vanaf het installatiemedium, kies daarna de schijf en controleer het plan opnieuw.

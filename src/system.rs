@@ -645,6 +645,22 @@ pub(crate) enum Progress {
     Failed(String),
 }
 
+/// Whether a failure left the disk partly changed. The worker refuses to
+/// replay such an attempt in the same boot, so retrying cannot succeed until
+/// the computer restarts.
+pub(crate) fn storage_uncertain(error: &str) -> bool {
+    let error = error.to_lowercase();
+    [
+        "replay",
+        "inspect",
+        "fresh preparation",
+        "requires review",
+        "retain",
+    ]
+    .iter()
+    .any(|marker| error.contains(marker))
+}
+
 pub(crate) fn stage_of(line: &str) -> Option<usize> {
     let step = line.strip_prefix("==> ")?;
     STAGES

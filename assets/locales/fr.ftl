@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Déverrouillez le disque avec votre phrase secrète, puis connectez-vous.
 app-key-fingerprint-ebea91 = Empreinte de la clé :
 app-power-command-failed-b8828a = La commande d’alimentation a échoué
+app-restart-before-trying-again-09ce79 = Redémarrez avant de réessayer
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = Le programme d’installation s’est arrêté pendant qu’il modifiait ce disque, qui peut donc être partiellement modifié. Il n’y écrira plus avant le redémarrage de l’ordinateur. Redémarrez depuis le support d’installation, puis choisissez le disque et vérifiez à nouveau le plan.

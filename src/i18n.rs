@@ -274,6 +274,8 @@ const MESSAGES: &[(&str, &str)] = &[
     ("The full log is in {0}.", "app-the-full-log-is-in-0-a2116d"),
     ("The installer stopped", "app-the-installer-stopped-aa1e11"),
     ("Try Again", "app-try-again-df0fe9"),
+    ("Restart before trying again", "app-restart-before-trying-again-09ce79"),
+    ("The installer stopped while it was changing this disk, so the disk may be partly changed. It won't write to the disk again until the computer restarts. Restart from the installation medium, then choose the disk and review the plan again.", "app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978"),
     ("Next steps", "app-next-steps-dd00d3"),
     ("Restart to start using your new system.", "app-restart-to-start-using-your-new-system-74f79f"),
     ("Remove the installation medium.", "app-remove-the-installation-medium-1e84fa"),

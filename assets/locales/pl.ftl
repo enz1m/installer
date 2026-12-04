@@ -227,3 +227,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Odblokuj dysk hasłem szyfrowania, a następnie zaloguj się.
 app-key-fingerprint-ebea91 = Odcisk klucza:
 app-power-command-failed-b8828a = Polecenie zasilania nie powiodło się
+app-restart-before-trying-again-09ce79 = Uruchom ponownie przed kolejną próbą
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = Instalator zatrzymał się podczas zmieniania tego dysku, więc dysk może być częściowo zmieniony. Nie zapisze na nim niczego do czasu ponownego uruchomienia komputera. Uruchom komputer ponownie z nośnika instalacyjnego, a następnie wybierz dysk i ponownie sprawdź plan.

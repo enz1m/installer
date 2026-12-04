@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Oldja fel a lemezt a jelmondattal, majd jelentkezzen be.
 app-key-fingerprint-ebea91 = Kulcs ujjlenyomata:
 app-power-command-failed-b8828a = Az energiaparancs sikertelen
+app-restart-before-trying-again-09ce79 = Újraindítás az újrapróbálás előtt
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = A telepítő leállt, miközben ezt a lemezt módosította, ezért a lemez részben módosulhatott. A számítógép újraindításáig nem ír rá újra. Indítsa újra a telepítőeszközről, majd válassza ki a lemezt, és nézze át újra a tervet.

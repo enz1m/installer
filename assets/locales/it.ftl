@@ -156,3 +156,5 @@ app-in-mokmanager-choose-enroll-key-from-disk-and-select-enroll-this-k-0abf6d = 
 app-unlock-the-disk-with-your-passphrase-then-sign-in-d77a58 = Sblocca il disco con la passphrase, poi accedi.
 app-key-fingerprint-ebea91 = Impronta della chiave:
 app-power-command-failed-b8828a = Il comando di alimentazione non è riuscito
+app-restart-before-trying-again-09ce79 = Riavvia prima di riprovare
+app-the-installer-stopped-while-it-was-changing-this-disk-so-the-disk-c5e978 = L’installazione si è interrotta mentre modificava questo disco, che potrebbe quindi essere parzialmente modificato. Non scriverà più sul disco finché il computer non viene riavviato. Riavvia dal supporto di installazione, poi scegli il disco e controlla di nuovo il piano.
