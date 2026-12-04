@@ -89,7 +89,8 @@ fn sidebar(app: &Installer, height: f32) -> Element<'_, Message> {
         titlebar_drag_region(brand(app, short)).on_gesture(Message::Window),
         steps(app, room),
         Space::new().height(Length::Fill),
-        container(bottom).padding([16.0, 20.0]),
+        // Level with the step rows' edges.
+        container(bottom).padding(16.0),
     ]
     .spacing(10.0)
     .height(Length::Fill)

@@ -96,6 +96,7 @@ fn network_notice(app: &Installer) -> Option<Element<'_, Message>> {
 fn theme_toggle(app: &Installer) -> Element<'_, Message> {
     enzui_widgets::switch::switch(app.dark, Message::Theme)
         .id(iced::advanced::widget::Id::new("installer-theme"))
+        .geometry(enzui_widgets::switch::SwitchGeometry::LG)
         .thumb_icon(if app.dark { "moon" } else { "sun" })
         .label(app.tr("Dark appearance"))
         .colors(|theme, state| {
