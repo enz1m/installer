@@ -27,7 +27,7 @@ pub(super) fn shell(app: &Installer) -> Element<'_, Message> {
 
 fn frame(app: &Installer, size: iced::Size) -> Element<'_, Message> {
     let pane = iced::Size::new((size.width - SIDEBAR_WIDTH - 1.0).max(0.0), size.height);
-    row![
+    let window = row![
         container(sidebar(app, size.height))
             .width(SIDEBAR_WIDTH)
             .height(Length::Fill)
@@ -42,11 +42,22 @@ fn frame(app: &Installer, size: iced::Size) -> Element<'_, Message> {
                 container::Style::default()
                     .background(enzui_widgets::theme_lookup::palette(theme).border)
             }),
-        container(content_sized(app, pane))
-            .width(Length::Fill)
-            .height(Length::Fill)
-    ]
-    .into()
+        container(iced::widget::stack![
+            content_sized(app, pane),
+            container(remote_help::menu_button(app))
+                .width(Length::Fill)
+                .align_x(iced::alignment::Horizontal::Right)
+                .padding(iced::Padding {
+                    top: 8.0,
+                    right: 44.0,
+                    bottom: 0.0,
+                    left: 0.0
+                })
+        ])
+        .width(Length::Fill)
+        .height(Length::Fill)
+    ];
+    remote_help::menu_layer(app, window.into())
 }
 
 fn sidebar(app: &Installer, height: f32) -> Element<'_, Message> {

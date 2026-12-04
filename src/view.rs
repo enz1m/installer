@@ -24,6 +24,7 @@ const PAGE_WIDTH: f32 = 960.0;
 
 mod forms;
 mod frame;
+mod remote_help;
 use forms::{account, disk, encryption, region, timezone, welcome};
 
 fn enz_button<'a>(
@@ -58,13 +59,17 @@ fn localized_view(app: &Installer) -> Element<'_, Message> {
                 .into(),
             )
         } else {
-            app.exit_menu.then(|| exit_dialog(app))
+            app.exit_menu
+                .then(|| exit_dialog(app))
+                .or_else(|| app.remote.dialog.map(|kind| remote_help::dialog(app, kind)))
         },
         Message::Modal,
     )
     .scope(presentation_scope_id("installer-exit"))
     .label(if app.log_transfer.is_some() {
         app.tr("Copy installation logs")
+    } else if !app.exit_menu && app.remote.dialog.is_some() {
+        app.tr("Remote help")
     } else {
         app.tr("Installation options")
     })
@@ -428,7 +433,12 @@ fn install_warning<'a>(title: String, body: String, danger: bool) -> Element<'a,
 
 fn header<'a>(icon: &str, title: &'a str, subtitle: &'a str) -> Element<'a, Message> {
     row![
-        container(enz_icon(icon).size(30.0).tint_theme_accent()).padding(12.0),
+        container(
+            enz_icon(icon)
+                .size(30.0)
+                .tint_resolved(|theme| enzui_widgets::theme_lookup::palette(theme).text),
+        )
+        .padding(12.0),
         column![
             enz_text(title).size(TextSize::Title1),
             enz_text(subtitle)

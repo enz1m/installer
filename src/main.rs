@@ -39,6 +39,7 @@ pub(crate) enum Step {
 mod backend_output;
 mod install_flow;
 mod probe;
+mod remote;
 mod secret;
 use secret::Secret;
 mod steps;
@@ -123,6 +124,13 @@ pub(crate) enum Message {
     Modal(enzui_widgets::modal_host::ModalHostEvent),
     Restart,
     Quit,
+    RemoteMenu,
+    RemoteMenuDismiss,
+    RemoteOpen(remote::Kind),
+    RemoteClose,
+    RemoteSwitch(remote::Kind, bool),
+    RemoteDone(remote::Kind, Result<Option<remote::Access>, String>),
+    RemoteNetwork,
     Window(WindowCommand),
     WindowState(ShellWindowEvent),
     SharedTheme(Box<ThemeEvent>),
@@ -206,6 +214,7 @@ pub(crate) struct Installer {
     pub(crate) log_transfer: Option<log_transfer::Transfer>,
     /// Development media only: where to SSH in, shown in the title bar.
     pub(crate) dev_access: Option<String>,
+    pub(crate) remote: remote::State,
 }
 
 impl Installer {
@@ -219,10 +228,21 @@ impl Installer {
             }));
         }
         let (app, boot) = Self::with_themes(demo, themes);
+        // Remote help always starts off, also after the installer restarts.
+        let remote = if demo {
+            Task::none()
+        } else {
+            remote::stop_vnc();
+            Task::perform(
+                remote::switch(false, remote::Kind::Ssh, false, None),
+                |result| Message::RemoteDone(remote::Kind::Ssh, result),
+            )
+        };
         (
             app,
             Task::batch([
                 boot,
+                remote,
                 theme_boot.map(|event| Message::SharedTheme(Box::new(event))),
             ]),
         )
@@ -332,6 +352,7 @@ impl Installer {
                 full_log: String::new(),
                 log_transfer: None,
                 dev_access: dev_access_line(),
+                remote: remote::State::default(),
             },
             Task::batch([
                 iced::advanced::widget::operate(
@@ -879,6 +900,52 @@ impl Installer {
                 );
             }
             Message::DismissExit => self.exit_menu = false,
+            Message::RemoteMenu => {
+                self.remote.menu = !self.remote.menu;
+            }
+            Message::RemoteMenuDismiss => self.remote.menu = false,
+            Message::RemoteOpen(kind) => {
+                self.remote.menu = false;
+                self.remote.error.clear();
+                self.remote.addresses = remote::local_addresses(self.demo);
+                self.remote.dialog = Some(kind);
+            }
+            Message::RemoteClose => self.remote.dialog = None,
+            Message::RemoteSwitch(kind, on) => {
+                if self.remote.busy.is_none() {
+                    self.remote.addresses = remote::local_addresses(self.demo);
+                    if on && self.remote.addresses.is_empty() {
+                        return Task::none();
+                    }
+                    self.remote.busy = Some(kind);
+                    self.remote.error.clear();
+                    let address = self.remote.addresses.first().cloned();
+                    return Task::perform(remote::switch(self.demo, kind, on, address), move |r| {
+                        Message::RemoteDone(kind, r)
+                    });
+                }
+            }
+            Message::RemoteDone(kind, result) => {
+                self.remote.busy = None;
+                match result {
+                    Ok(access) => match kind {
+                        remote::Kind::Ssh => self.remote.ssh = access,
+                        remote::Kind::Vnc => self.remote.vnc = access,
+                    },
+                    Err(error) => self.remote.error = error,
+                }
+            }
+            Message::RemoteNetwork => {
+                self.remote.dialog = None;
+                if !self.installing() && self.step < Step::Installing {
+                    self.step = Step::Network;
+                    self.reached = self.reached.max(Step::Network);
+                    return Task::batch([
+                        self.update(Message::NetworkRefresh),
+                        keyboard_nav::page_focus(self),
+                    ]);
+                }
+            }
             Message::Modal(event) => {
                 if matches!(
                     event,
@@ -886,6 +953,7 @@ impl Installer {
                 ) {
                     self.exit_menu = false;
                     self.log_transfer = None;
+                    self.remote.dialog = None;
                 }
                 if let Some(op) = enzui_widgets::modal_host::scoped_focus_operation(
                     event,

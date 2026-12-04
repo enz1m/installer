@@ -6,6 +6,8 @@ impl Installer {
         {
             let dark = self.dark;
             let chrome = self.chrome.clone();
+            // Remote help keeps running across a restart of the steps.
+            let remote = std::mem::take(&mut self.remote);
             let placeholder = ThemeIntegration::unmanaged_compiled_theme(self.theme_tokens()).0;
             let themes = std::mem::replace(&mut self.themes, placeholder);
             let generation = self.discovery_generation + 1;
@@ -14,6 +16,7 @@ impl Installer {
             *self = fresh;
             self.dark = dark;
             self.chrome = chrome;
+            self.remote = remote;
             self.discovery_generation = generation;
             self.network_generation = network_generation;
             if !self.demo {
