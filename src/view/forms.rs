@@ -9,12 +9,7 @@ pub(super) fn welcome(app: &Installer, list_height: f32) -> Element<'_, Message>
         .enumerate()
         .map(|(i, (label, ..))| selected_row(*label, Message::Language(i), app.language == i))
         .collect();
-    column![
-        enz_text(app.tr("Used for the installer and the installed system")).tone(TextTone::Muted),
-        list(languages, list_height, ""),
-    ]
-    .spacing(16.0)
-    .into()
+    list(languages, list_height, "")
 }
 
 pub(super) fn region(app: &Installer, compact: bool, list_height: f32) -> Element<'_, Message> {
@@ -47,32 +42,32 @@ pub(super) fn region(app: &Installer, compact: bool, list_height: f32) -> Elemen
         )
     ]
     .spacing(12.0);
-    let test = column![
-        enz_icon("keyboard")
-            .size(48.0)
-            .tint_theme_tone(IconTone::Muted),
-        enz_text(system::KEYBOARDS[app.keyboard].0).size(TextSize::Headline),
-        enz_text_field(
-            crate::i18n::translate(&app.localizer, "Test your keyboard"),
-            crate::i18n::translate(&app.localizer, "Type here to try the layout"),
-            &app.keyboard_test,
-            |v| Message::Edit(Field::KeyboardTest, v)
-        )
-        .id(iced::advanced::widget::Id::new("installer-keyboard-test"))
-        .on_submit(Message::Next)
-        .into_element()
-    ]
-    .spacing(24.0);
+    let test = container(
+        column![
+            enz_text(app.tr("Try your layout")).size(TextSize::Headline),
+            enz_text(system::KEYBOARDS[app.keyboard].0).tone(TextTone::Muted),
+            enz_text_field(
+                crate::i18n::translate(&app.localizer, "Test your keyboard"),
+                crate::i18n::translate(&app.localizer, "Type here to try the layout"),
+                &app.keyboard_test,
+                |v| Message::Edit(Field::KeyboardTest, v)
+            )
+            .id(iced::advanced::widget::Id::new("installer-keyboard-test"))
+            .on_submit(Message::Next)
+            .into_element()
+        ]
+        .spacing(10.0),
+    )
+    .padding([18.0, 20.0])
+    .style(card_style);
     if compact {
         column![choices, test].spacing(20.0).into()
     } else {
         row![
             container(choices).width(Length::FillPortion(3)),
-            container(test)
-                .padding([32.0, 16.0])
-                .width(Length::FillPortion(2))
+            container(test).width(Length::FillPortion(2))
         ]
-        .spacing(36.0)
+        .spacing(24.0)
         .into()
     }
 }
@@ -149,29 +144,19 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 } else if d.removable {
                     detail = format!("{detail} · {}", app.tr("removable"));
                 }
-                let row = enz_preferences_row(app.disk_title(d))
-                    .subtitle(detail)
-                    .icon(if d.transport == "usb" {
+                choice_row(
+                    if d.transport == "usb" {
                         "usb"
                     } else {
                         "hard-drive"
-                    })
-                    .enabled(d.large_enough())
-                    .control(
-                        enz_radio_button(system::human_size(d.bytes), i, app.disk, Message::Disk)
-                            .id(crate::keyboard_nav::choice_id(&Message::Disk(i)).unwrap())
-                            .enabled(d.large_enough())
-                            .into_element(),
-                    );
-                // The radio retains keyboard focus and the accessible control for its row.
-                if d.large_enough() {
-                    iced::widget::mouse_area(row.into_element())
-                        .on_press(Message::Disk(i))
-                        .interaction(iced::mouse::Interaction::Pointer)
-                        .into()
-                } else {
-                    row.into_element()
-                }
+                    },
+                    app.disk_title(d),
+                    detail,
+                    system::human_size(d.bytes),
+                    app.disk == Some(i),
+                    d.large_enough(),
+                    Message::Disk(i),
+                )
             })
             .collect()
     };
@@ -285,6 +270,7 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 );
                 page = page.push(
                     enz_button(app.tr("Check again"), Message::InspectDisk)
+                        .icon("refresh-cw")
                         .kind(ButtonKind::Secondary)
                         .into_element(),
                 );
@@ -337,16 +323,15 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 );
             }
         } else if app.disk_mode == Some(false) {
-            page = page.push(
-                enz_banner(app.tr("This disk will be erased"))
-                    .body(crate::i18n::format(
-                        &app.localizer,
-                        "All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.",
-                        &[("arg0", &app.disk_title(d)), ("arg1", &d.path)],
-                    ))
-                    .tone(BannerTone::Warning)
-                    .into_element(),
-            );
+            page = page.push(install_warning(
+                app.tr("This disk will be erased").to_owned(),
+                crate::i18n::format(
+                    &app.localizer,
+                    "All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.",
+                    &[("arg0", &app.disk_title(d)), ("arg1", &d.path)],
+                ),
+                true,
+            ));
         }
     }
     page.into()
@@ -363,35 +348,32 @@ pub(super) fn encryption(app: &Installer) -> Element<'_, Message> {
                 .label(app.tr("Encrypt enzimOS")))
             .into_element()
     ]
-    .spacing(14.0);
+    .spacing(18.0);
     if app.encrypt {
         let mismatch = (!app.passphrase_confirm.is_empty()
             && app.passphrase != app.passphrase_confirm)
             .then_some(app.tr("Does not match"));
-        encryption = encryption.push(
-            container(
-                column![
-                    secret(
-                        crate::i18n::translate(&app.localizer, "Passphrase"),
-                        crate::i18n::translate(&app.localizer, "Choose a passphrase"),
-                        &app.passphrase,
-                        passphrase,
-                        || Field::Passphrase,
-                        None
-                    ),
-                    secret(
-                        crate::i18n::translate(&app.localizer, "Confirm passphrase"),
-                        crate::i18n::translate(&app.localizer, "Type it again"),
-                        &app.passphrase_confirm,
-                        passphrase,
-                        || Field::PassphraseConfirm,
-                        mismatch
-                    ),
-                ]
-                .spacing(16.0),
-            )
-            .padding([0.0, 12.0]),
-        );
+        encryption = encryption.push(container(
+            column![
+                secret(
+                    crate::i18n::translate(&app.localizer, "Passphrase"),
+                    crate::i18n::translate(&app.localizer, "Choose a passphrase"),
+                    &app.passphrase,
+                    passphrase,
+                    || Field::Passphrase,
+                    None
+                ),
+                secret(
+                    crate::i18n::translate(&app.localizer, "Confirm passphrase"),
+                    crate::i18n::translate(&app.localizer, "Type it again"),
+                    &app.passphrase_confirm,
+                    passphrase,
+                    || Field::PassphraseConfirm,
+                    mismatch
+                ),
+            ]
+            .spacing(16.0),
+        ));
         if app.secure_boot_available && app.disk_mode.is_some() {
             encryption = encryption.push(
                 enz_preferences_row(app.tr("Secure Boot"))
@@ -412,6 +394,7 @@ pub(super) fn encryption(app: &Installer) -> Element<'_, Message> {
                 .push(enz_text(app.recovery_key.as_str()))
                 .push(
                     enz_button(app.tr("I saved my recovery key"), Message::RecoveryKeySaved)
+                        .icon("check")
                         .into_element(),
                 );
         } else if app.secure_boot {
@@ -422,16 +405,35 @@ pub(super) fn encryption(app: &Installer) -> Element<'_, Message> {
     }
     column![
         encryption,
-        enz_text(if app.secure_boot {
-            app.tr("Use the recovery key if you forget your passphrase.")
-        } else if app.encrypt {
-            app.tr("There is no way to recover a forgotten passphrase.")
-        } else {
-            app.tr("Without encryption, anyone with the disk can read your files.")
-        })
-        .tone(TextTone::Muted)
+        note(
+            if app.secure_boot {
+                "key-round"
+            } else {
+                "triangle-alert"
+            },
+            if app.secure_boot {
+                app.tr("Use the recovery key if you forget your passphrase.")
+            } else if app.encrypt {
+                app.tr("There is no way to recover a forgotten passphrase.")
+            } else {
+                app.tr("Without encryption, anyone with the disk can read your files.")
+            }
+        )
     ]
     .spacing(24.0)
+    .into()
+}
+
+/// A titled card holding a page's fields.
+pub(super) fn section<'a>(title: &'a str, body: Element<'a, Message>) -> Element<'a, Message> {
+    column![
+        enz_text(title).size(TextSize::Headline),
+        container(body)
+            .padding([18.0, 20.0])
+            .width(Length::Fill)
+            .style(card_style)
+    ]
+    .spacing(10.0)
     .into()
 }
 
@@ -562,17 +564,9 @@ pub(super) fn account(app: &Installer) -> Element<'_, Message> {
         );
     }
     column![
-        enz_text(
-            app.tr(
-                "You sign in with this account. It can install apps and change system settings."
-            )
-        )
-        .tone(TextTone::Muted),
-        enz_text(app.tr("About you")).size(TextSize::Headline),
-        about,
-        enz_divider().into_element(),
-        password,
+        section(app.tr("About you"), about.into()),
+        section(app.tr("Password"), password.into()),
     ]
-    .spacing(20.0)
+    .spacing(22.0)
     .into()
 }

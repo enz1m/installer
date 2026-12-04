@@ -20,7 +20,7 @@ use enzui_widgets::app_shell::{
 use enzui_widgets::title_bar_gesture::WindowCommand;
 use iced::{Subscription, Task};
 
-pub(crate) const LAYOUT: ShellLayout = ShellLayout::TitlebarContent;
+pub(crate) const LAYOUT: ShellLayout = ShellLayout::ContentOnly;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Step {
@@ -108,6 +108,7 @@ pub(crate) enum Message {
     NetworkRefresh,
     NetworkResult(u64, Result<network::State, String>),
     NetworkSelect(usize),
+    NetworkCancel,
     NetworkPassword(String),
     NetworkReveal,
     NetworkConnect,
@@ -963,6 +964,11 @@ impl Installer {
                         ),
                     );
                 }
+            }
+            Message::NetworkCancel => {
+                self.network_selection = None;
+                self.network_password.clear();
+                self.network_error.clear();
             }
             Message::NetworkReveal => self.network_revealed = !self.network_revealed,
             Message::DismissNetworkError => self.network_error.clear(),

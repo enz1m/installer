@@ -31,15 +31,16 @@ impl Step {
 
     pub(crate) fn icon(self) -> &'static str {
         match self {
-            Step::Welcome => "sparkles",
+            Step::Welcome => "languages",
             Step::Region => "keyboard",
-            Step::Timezone => "map-pin",
+            Step::Timezone => "clock",
             Step::Network => "wifi",
             Step::Encryption => "lock",
             Step::Disk => "hard-drive",
             Step::Account => "user",
             Step::Review => "list-checks",
-            Step::Installing | Step::Finished => "download",
+            Step::Installing => "download",
+            Step::Finished => "check",
         }
     }
 

@@ -7,15 +7,12 @@ use enzui_widgets::icon::IconTone;
 use enzui_widgets::modal_host::{enz_modal_host, presentation_scope_id};
 use enzui_widgets::modal_surface::enz_modal_surface;
 use enzui_widgets::notice_stack::{EnzNotice, enz_notice_stack};
-use enzui_widgets::scroll_fade_edge::{ScrollFadeEdges, scroll_fade_edges};
-use enzui_widgets::title_bar::enz_title_bar;
 use enzui_widgets::toast::ToastTone;
 use enzui_widgets::toast_host::{ToastOverlayPlacement, enz_toast_layer};
 use enzui_widgets::{
-    BannerTone, ClampSize, TextAlign, TextSize, TextTone, enz_banner, enz_button as native_button,
-    enz_clamp, enz_divider, enz_icon, enz_preferences_group, enz_preferences_row, enz_progress_bar,
-    enz_radio_button, enz_scroll_view, enz_search_field, enz_secure_field, enz_sidebar_row,
-    enz_text, enz_text_field,
+    BannerTone, ClampSize, TextSize, TextTone, enz_banner, enz_button as native_button, enz_clamp,
+    enz_divider, enz_icon, enz_preferences_group, enz_preferences_row, enz_progress_bar,
+    enz_scroll_view, enz_search_field, enz_secure_field, enz_sidebar_row, enz_text, enz_text_field,
 };
 use iced::widget::{Space, column, container, responsive, row, scrollable, text};
 use iced::{Alignment, Element, Length};
@@ -24,9 +21,9 @@ use crate::system;
 use crate::{Field, Installer, LAYOUT, Message, Outcome, Step};
 
 const PAGE_WIDTH: f32 = 960.0;
-const FOOTER_HEIGHT: f32 = 125.0;
 
 mod forms;
+mod frame;
 use forms::{account, disk, encryption, region, timezone, welcome};
 
 fn enz_button<'a>(
@@ -44,19 +41,10 @@ pub(crate) fn view(app: &Installer) -> Element<'_, Message> {
 }
 
 fn localized_view(app: &Installer) -> Element<'_, Message> {
-    let shell = enz_app_shell(|| content(app))
-        .layout(LAYOUT)
-        .tokens(Installer::tokens())
-        .on_window_gesture(Message::Window)
-        .maximized(app.chrome.maximized())
-        .fullscreen(app.chrome.fullscreen())
-        .breakpoints(app.theme_tokens().breakpoints)
-        .titlebar(|| titlebar(app))
-        .into_element();
     let shell = enz_toast_layer(
-        shell,
+        frame::shell(app),
         network_notice(app),
-        ToastOverlayPlacement::default().bottom_inset(FOOTER_HEIGHT),
+        ToastOverlayPlacement::default().bottom_inset(frame::FOOTER_HEIGHT),
     );
     enz_modal_host(
         shell,
@@ -85,21 +73,22 @@ fn localized_view(app: &Installer) -> Element<'_, Message> {
 
 // The notice persists until dismissal or the next network request.
 fn network_notice(app: &Installer) -> Option<Element<'_, Message>> {
-    (app.step == Step::Network && !app.network_error.is_empty()).then(|| {
-        enz_notice_stack(vec![
-            EnzNotice::new(
-                "installer-network-error",
-                app.tr("Could not connect"),
-                ToastTone::Warning,
-            )
-            .description(crate::i18n::translate(&app.localizer, &app.network_error))
-            .on_dismiss(Message::DismissNetworkError),
-        ])
-        .into_element()
-    })
+    (app.step == Step::Network && !app.network_error.is_empty() && app.network_selection.is_none())
+        .then(|| {
+            enz_notice_stack(vec![
+                EnzNotice::new(
+                    "installer-network-error",
+                    app.tr("Could not connect"),
+                    ToastTone::Warning,
+                )
+                .description(crate::i18n::translate(&app.localizer, &app.network_error))
+                .on_dismiss(Message::DismissNetworkError),
+            ])
+            .into_element()
+        })
 }
 
-fn titlebar(app: &Installer) -> Element<'_, Message> {
+fn theme_toggle(app: &Installer) -> Element<'_, Message> {
     let toggle = enzui_widgets::switch::switch(app.dark, Message::Theme)
         .id(iced::advanced::widget::Id::new("installer-theme"))
         .label(app.tr("Dark appearance"))
@@ -116,29 +105,14 @@ fn titlebar(app: &Installer) -> Element<'_, Message> {
             }
             colors
         });
-    let theme = row![
+    row![
         enz_icon("sun").size(16.0).tint_theme_tone(IconTone::Muted),
         toggle,
         enz_icon("moon").size(16.0).tint_theme_tone(IconTone::Muted)
     ]
     .spacing(8.0)
-    .align_y(Alignment::Center);
-    let mut bar = enz_title_bar().push(theme);
-    if app.demo {
-        bar = bar.push(
-            enzui_widgets::enz_badge(app.tr("Preview · no disks are changed"))
-                .tone(enzui_widgets::BadgeTone::Warning)
-                .into_element(),
-        );
-    }
-    if let Some(line) = &app.dev_access {
-        bar = bar.push(
-            enzui_widgets::enz_badge(line.as_str())
-                .tone(enzui_widgets::BadgeTone::Accent)
-                .into_element(),
-        );
-    }
-    bar.id("installer-window").into_element()
+    .align_y(Alignment::Center)
+    .into()
 }
 
 fn exit_dialog(app: &Installer) -> Element<'_, Message> {
@@ -189,26 +163,14 @@ fn exit_dialog(app: &Installer) -> Element<'_, Message> {
         .into_element()
 }
 
-fn content(app: &Installer) -> Element<'_, Message> {
-    responsive(move |size| content_sized(app, size)).into()
-}
-
-fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
-    let compact = size.width < 900.0 || size.height < 650.0;
-    let list_height = (size.height - 252.0).max(140.0);
-    if app.step == Step::Finished {
-        return finished(app, compact);
-    }
-    if app.step == Step::Installing {
-        return enz_scroll_view(container(installing(app, compact)).padding(if compact {
-            [16.0, 20.0]
-        } else {
-            [36.0, 52.0]
-        }))
-        .height(Length::Fill)
-        .into();
-    }
-    let body: Element<'_, Message> = match app.step {
+/// The current page's content without its title, or the full Review page.
+fn page_form(
+    app: &Installer,
+    compact: bool,
+    list_height: f32,
+    headers: bool,
+) -> Element<'_, Message> {
+    match app.step {
         Step::Welcome => welcome(app, list_height),
         Step::Region => region(app, compact, list_height),
         Step::Timezone => timezone(app, list_height),
@@ -216,129 +178,33 @@ fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
         Step::Encryption => encryption(app),
         Step::Disk => disk(app),
         Step::Account => account(app),
-        Step::Review => review(app, compact),
-        Step::Installing => installing(app, compact),
+        Step::Review => review(app, compact, headers),
+        Step::Installing => installing(app, compact, headers),
         Step::Finished => finished(app, compact),
-    };
-    let body = if app.step < Step::Review {
-        let title = match app.step {
-            Step::Welcome => app.tr("Welcome to enzimOS"),
-            Step::Disk => app.tr("Where to install"),
-            Step::Account => app.tr("Your Account"),
-            Step::Region => app.tr("Keyboard layout"),
-            _ => app.tr(app.step.label()),
-        };
-        column![
-            row![step_mark(app), enz_text(title).size(TextSize::Title1)]
-                .spacing(18.0)
-                .align_y(Alignment::Center),
-            body
-        ]
-        .spacing(if compact { 16.0 } else { 28.0 })
-        .into()
-    } else {
-        body
-    };
-    let page = container(
-        enz_clamp(body, ClampSize::Default)
-            .max_width(PAGE_WIDTH)
-            .into_element(),
-    )
-    .padding(if compact { [14.0, 20.0] } else { [22.0, 32.0] });
-    let mut layout = column![
-        enz_scroll_view(page)
-            .id("installer-page".into())
-            .height(Length::Fill)
-    ];
-    if let Some(bar) = footer(app) {
-        layout = layout.push(enz_divider().into_element()).push(bar);
     }
-    layout.height(Length::Fill).into()
 }
 
-pub(crate) fn step_window(current: usize, width: f32) -> (usize, usize) {
-    let total = Step::LISTED.len();
-    // Every chip fits without the edge fades; only a partial strip reserves room for them.
-    let all = ((width - 16.0) / 106.0).floor() as usize >= total;
-    let count = if all {
-        total
-    } else {
-        (((width - 70.0) / 106.0).floor().max(3.0) as usize).min(total)
-    };
-    let start = current.saturating_sub(count / 2).min(total - count);
-    (start, start + count)
+/// The position of the current page among the listed steps.
+fn step_index(app: &Installer) -> usize {
+    (app.step as usize).min(Step::LISTED.len() - 1)
 }
 
-fn step_strip(app: &Installer, width: f32) -> Element<'_, Message> {
-    let current = (app.step as usize).min(Step::LISTED.len() - 1);
-    let (start, end) = step_window(current, width);
-    let chip = |i: usize| -> Element<'_, Message> {
-        let done = i < current || app.step == Step::Finished;
-        let icon = enz_icon(if done {
-            "circle-check"
-        } else if i == current {
-            "circle-dot"
-        } else {
-            "circle"
-        })
-        .size(18.0);
-        let icon = if done || i == current {
-            icon.tint_theme_accent()
-        } else {
-            icon.tint_theme_tone(IconTone::Subtle)
-        };
-        container(
-            column![
-                icon,
-                enz_text(app.tr(Step::LISTED[i].label()))
-                    .size(TextSize::Caption)
-                    .tone(if i == current {
-                        TextTone::Default
-                    } else {
-                        TextTone::Muted
-                    })
-                    .align(TextAlign::Center)
-            ]
-            .spacing(6.0)
-            .align_x(Alignment::Center),
-        )
-        .width(98.0)
-        .center_x(98.0)
-        .into()
-    };
-    let mut steps = row![].spacing(8.0).align_y(Alignment::Center);
-    if start > 0 {
-        steps = steps.push(container(chip(start - 1)).width(26.0).clip(true));
-    }
-    for i in start..end {
-        steps = steps.push(chip(i));
-    }
-    if end < Step::LISTED.len() {
-        steps = steps.push(container(chip(end)).width(26.0).clip(true));
-    }
-    container(
-        scroll_fade_edges(
-            steps,
-            ScrollFadeEdges {
-                left: start > 0,
-                right: end < Step::LISTED.len(),
-                ..ScrollFadeEdges::NONE
-            },
-        )
-        .width(32.0)
-        .color(app.theme_tokens().palette.background),
-    )
-    .center_x(Length::Fill)
-    .into()
-}
-
-fn footer(app: &Installer) -> Option<Element<'_, Message>> {
-    if app.log_transfer.is_some() {
-        return None;
-    }
-    let (next, next_label) = match app.step {
-        Step::Welcome => (Message::Next, app.tr("Get Started")),
-        Step::Network if !app.network.connected() => (Message::Next, app.tr("Continue offline")),
+/// The primary action for the current page; installing pages have none.
+fn next_button(app: &Installer) -> Option<Element<'_, Message>> {
+    use enzui_widgets::button::ButtonIconPosition;
+    let (next, label, icon, position) = match app.step {
+        Step::Welcome => (
+            Message::Next,
+            app.tr("Get Started"),
+            "arrow-right",
+            ButtonIconPosition::Trailing,
+        ),
+        Step::Network if !app.network.connected() => (
+            Message::Next,
+            app.tr("Continue offline"),
+            "arrow-right",
+            ButtonIconPosition::Trailing,
+        ),
         Step::Review => (
             Message::Install,
             if app.partition_choice.is_some() {
@@ -346,36 +212,21 @@ fn footer(app: &Installer) -> Option<Element<'_, Message>> {
             } else {
                 app.tr("Erase Disk & Install")
             },
+            "hard-drive-download",
+            ButtonIconPosition::Leading,
         ),
-        Step::Installing | Step::Finished => {
-            return Some(
-                container(responsive(move |size| step_strip(app, size.width)))
-                    .height(64.0)
-                    .padding([8.0, 20.0])
-                    .into(),
-            );
-        }
-        _ => (Message::Next, app.tr("Continue")),
+        Step::Installing | Step::Finished => return None,
+        _ => (
+            Message::Next,
+            app.tr("Continue"),
+            "arrow-right",
+            ButtonIconPosition::Trailing,
+        ),
     };
-    let blocker = app.blocker();
-    let mut bar = row![].spacing(12.0).align_y(Alignment::Center);
-    if app.step != Step::Welcome {
-        bar = bar.push(
-            enz_button(app.tr("Back"), Message::Back)
-                .kind(ButtonKind::Secondary)
-                .into_element(),
-        );
-    }
-    if let Some(label) = blocker {
-        bar = bar.push(
-            enz_text(app.tr(label))
-                .size(TextSize::Callout)
-                .tone(TextTone::Muted),
-        );
-    }
-    bar = bar.push(Space::new().width(Length::Fill));
-    bar = bar.push(
-        enz_button(next_label, next)
+    Some(
+        enz_button(label, next)
+            .icon(icon)
+            .icon_position(position)
             .kind(
                 if app.step == Step::Review && app.partition_choice.is_none() {
                     ButtonKind::Destructive
@@ -383,21 +234,196 @@ fn footer(app: &Installer) -> Option<Element<'_, Message>> {
                     ButtonKind::Accent
                 },
             )
-            .enabled(blocker.is_none())
-            .min_width(120.0)
+            .enabled(app.blocker().is_none())
             .into_element(),
-    );
-    Some(
-        container(
-            column![
-                container(responsive(move |size| step_strip(app, size.width))).height(48.0),
-                bar
-            ]
-            .spacing(12.0),
-        )
-        .padding([12.0, 24.0])
-        .into(),
     )
+}
+
+fn back_button(app: &Installer) -> Option<Element<'_, Message>> {
+    (app.step != Step::Welcome && app.step < Step::Installing).then(|| {
+        enz_button(app.tr("Back"), Message::Back)
+            .icon("arrow-left")
+            .kind(ButtonKind::Secondary)
+            .into_element()
+    })
+}
+
+fn blocker_text(app: &Installer) -> Option<Element<'_, Message>> {
+    app.blocker().map(|label| note("info", app.tr(label)))
+}
+
+/// A quiet one-line remark with a leading icon.
+fn note<'a>(icon: &'a str, label: impl Into<String>) -> Element<'a, Message> {
+    row![
+        enz_icon(icon).size(16.0).tint_theme_tone(IconTone::Muted),
+        enz_text(label.into())
+            .size(TextSize::Callout)
+            .tone(TextTone::Muted)
+    ]
+    .spacing(8.0)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// Every page's heading: what the step is, and one line on why.
+fn page_heading(app: &Installer) -> (&str, &str) {
+    match app.step {
+        Step::Welcome => (
+            app.tr("Welcome to enzimOS"),
+            app.tr("Choose the language for the installer and your new system."),
+        ),
+        Step::Region => (
+            app.tr("Keyboard layout"),
+            app.tr("Pick the layout that matches your keyboard, then try it out."),
+        ),
+        Step::Timezone => (
+            app.tr("Time zone"),
+            app.tr("Set where you are so the clock and calendar are right."),
+        ),
+        Step::Network => (
+            app.tr("Network"),
+            app.tr("Connect now, or finish setup offline."),
+        ),
+        Step::Disk => (
+            app.tr("Where to install"),
+            app.tr("Choose the disk for enzimOS and how to use it."),
+        ),
+        Step::Encryption => (
+            app.tr("Encryption"),
+            app.tr("Protect your files if the computer is lost or stolen."),
+        ),
+        Step::Account => (
+            app.tr("Your Account"),
+            app.tr(
+                "You sign in with this account. It can install apps and change system settings.",
+            ),
+        ),
+        Step::Review => (
+            app.tr("Ready to Install"),
+            app.tr("Check your choices. Nothing has been changed yet."),
+        ),
+        Step::Installing => (installing_title(app), installing_subtitle(app)),
+        Step::Finished => (
+            app.tr("enzimOS is installed"),
+            app.tr("Restart to start using your new system."),
+        ),
+    }
+}
+
+/// A raised group, as cards are drawn across enzUI.
+fn card_style(theme: &iced::Theme) -> container::Style {
+    let palette = enzui_widgets::theme_lookup::palette(theme);
+    container::Style::default()
+        .background(palette.surface_elevated)
+        .border(iced::Border {
+            color: palette.border,
+            width: 1.0,
+            radius: 12.0.into(),
+        })
+}
+
+/// A selectable row with an icon, two lines, a trailing value and a check
+/// when selected: the same selection language as the language list.
+fn choice_row<'a>(
+    icon: &'a str,
+    title: String,
+    subtitle: String,
+    trailing: String,
+    selected: bool,
+    enabled: bool,
+    message: Message,
+) -> Element<'a, Message> {
+    let id = crate::keyboard_nav::choice_id(&message);
+    let check: Element<'a, Message> = if selected {
+        enz_icon("circle-check")
+            .size(18.0)
+            .tint_theme_accent()
+            .into()
+    } else {
+        Space::new().width(18.0).into()
+    };
+    let title = enz_text(title).tone(if !enabled {
+        TextTone::Disabled
+    } else if selected {
+        TextTone::Accent
+    } else {
+        TextTone::Default
+    });
+    let content = row![
+        enz_icon(icon).size(20.0).tint_theme_tone(if selected {
+            IconTone::Accent
+        } else {
+            IconTone::Muted
+        }),
+        column![
+            title,
+            enz_text(subtitle)
+                .size(TextSize::Caption)
+                .tone(TextTone::Muted)
+        ]
+        .spacing(2.0)
+        .width(Length::Fill),
+        enz_text(trailing).tone(TextTone::Muted),
+        check
+    ]
+    .spacing(12.0)
+    .align_y(Alignment::Center);
+    let mut button =
+        enzui_widgets::focus_button::focus_button_maybe(content, enabled.then_some(message))
+            .padding([9.0, 12.0])
+            .width(Length::Fill)
+            .style_focus(move |theme: &iced::Theme, status| {
+                use enzui_widgets::focus_button::FocusStatus;
+                let p = enzui_widgets::theme_lookup::palette(theme);
+                let hover = matches!(status, FocusStatus::Hovered | FocusStatus::Pressed);
+                iced::widget::button::Style {
+                    background: if selected {
+                        Some(p.surface_selected.into())
+                    } else if hover && enabled {
+                        Some(p.overlay_hover().into())
+                    } else {
+                        None
+                    },
+                    text_color: p.text,
+                    border: iced::Border {
+                        color: if status == FocusStatus::Focused {
+                            p.focus_ring
+                        } else {
+                            iced::Color::TRANSPARENT
+                        },
+                        width: 2.0,
+                        radius: 8.0.into(),
+                    },
+                    ..Default::default()
+                }
+            });
+    if let Some(id) = id {
+        button = button.id(id);
+    }
+    button.into()
+}
+
+/// An inline warning or notice: an icon and two lines, no box.
+fn install_warning<'a>(title: String, body: String, danger: bool) -> Element<'a, Message> {
+    let icon = enz_icon(if danger { "triangle-alert" } else { "info" })
+        .size(18.0)
+        .tint_theme_tone(if danger {
+            IconTone::Danger
+        } else {
+            IconTone::Accent
+        });
+    let text = column![
+        enz_text(title).tone(if danger {
+            TextTone::Danger
+        } else {
+            TextTone::Default
+        }),
+        enz_text(body).size(TextSize::Callout).tone(TextTone::Muted)
+    ]
+    .spacing(2.0);
+    container(row![icon, text].spacing(12.0).align_y(Alignment::Start))
+        .padding([4.0, 2.0])
+        .into()
 }
 
 fn header<'a>(icon: &str, title: &'a str, subtitle: &'a str) -> Element<'a, Message> {
@@ -433,14 +459,14 @@ fn selected_row<'a>(
         row.trailing(Space::new().width(18.0)).into()
     }
 }
-fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
+fn review(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message> {
     let plan = app.plan();
     let disk = app.disk.map(|i| &app.disks[i]);
     let (city, region) = app.zone_parts(&plan.timezone);
     let uefi = app.demo || std::path::Path::new("/sys/firmware/efi").is_dir();
     let rows = column![
         enz_preferences_row(app.tr("Language"))
-            .icon("globe")
+            .icon("languages")
             .action(
                 system::LANGUAGES[app.language].0,
                 Message::Go(Step::Welcome)
@@ -455,17 +481,13 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             .action(format!("{city}, {region}"), Message::Go(Step::Timezone))
             .into_element(),
     ];
-    let storage = column![
-        enz_preferences_row(app.tr("Disk"))
+    let mut storage = column![
+        enz_preferences_row(disk.map_or_else(String::new, |d| app.disk_title(d)))
             .icon("hard-drive")
             .subtitle(disk.map(|d| app.disk_detail(d)).unwrap_or_default())
             .action(
-                disk.map(|d| if d.model().is_some() {
-                    format!("{} · {}", app.disk_title(d), system::human_size(d.bytes))
-                } else {
-                    app.disk_title(d)
-                })
-                .unwrap_or_default(),
+                disk.map(|d| system::human_size(d.bytes))
+                    .unwrap_or_default(),
                 Message::Go(Step::Disk)
             )
             .into_element(),
@@ -481,61 +503,58 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
             )
             .into_element(),
     ];
-    let storage = if app.secure_boot {
-        storage.push(
+    if app.secure_boot {
+        storage = storage.push(
             enz_preferences_row(app.tr("Secure Boot"))
                 .icon("shield")
                 .subtitle(app.tr("Enroll the machine key at the first restart"))
                 .action(app.tr("On"), Message::Go(Step::Encryption))
                 .into_element(),
-        )
-    } else {
-        storage
-    };
+        );
+    }
+    if uefi {
+        storage = storage.push(
+            enz_preferences_row(app.tr("Startup"))
+                .icon("power")
+                .subtitle(if app.disk_mode == Some(false) {
+                    app.tr("enzimOS becomes the default boot entry.")
+                } else {
+                    app.tr("enzimOS becomes the default. Its boot menu still offers other available systems.")
+                })
+                .subtitle_wrap(true)
+                .into_element(),
+        );
+    }
     let account = column![
-        enz_preferences_row(app.tr("Account"))
+        enz_preferences_row(plan.full_name.clone())
             .icon("user")
             .subtitle(app.trf("Administrator · {0}", &[&plan.user]))
-            .action(plan.full_name.clone(), Message::Go(Step::Account))
+            .action("", Message::Go(Step::Account))
             .into_element(),
         enz_preferences_row(app.tr("Computer name"))
             .icon("monitor")
             .action(plan.hostname.clone(), Message::Go(Step::Account))
             .into_element(),
     ];
-    let install_notice = if let Some(i) = app.partition_choice {
-        let choice = &app.partition_choices[i];
-        enz_banner(app.tr("Install alongside the existing system"))
-            .body(app.trf(
-                "{0} for enzimOS. Existing partitions stay in place. enzimOS gets its own boot and system partitions.",
-                &[&system::human_size(choice.bytes)],
-            ))
-            .tone(BannerTone::Info)
-    } else {
-        enz_banner(app.trf(
-            "{0} will be erased",
-            &[&disk.map_or_else(|| app.tr("The disk").into(), |d| app.disk_title(d))],
-        ))
-        .body(app.tr("When you continue, everything on this disk is permanently deleted and enzimOS is installed."))
-        .tone(BannerTone::Danger)
-    };
-    let mut page = column![
-        header(
+    let mut page = column![];
+    if headers {
+        page = page.push(header(
             "list-checks",
             app.tr("Ready to Install"),
-            app.tr("Check your choices. Nothing has been changed yet.")
-        ),
-        install_notice.into_element(),
-    ];
-    if uefi {
-        page = page.push(
-            enz_text(if app.disk_mode == Some(false) {
-                app.tr("enzimOS becomes the default boot entry.")
-            } else {
-                app.tr("enzimOS becomes the default. Its boot menu still offers other available systems.")
-            })
-            .tone(TextTone::Muted),
-        );
+            app.tr("Check your choices. Nothing has been changed yet."),
+        ));
+    }
+    // The erase warning sits beside the install button; installing alongside
+    // gets a notice here.
+    if let Some(i) = app.partition_choice {
+        page = page.push(install_warning(
+            app.tr("Install alongside the existing system").to_owned(),
+            app.trf(
+                "{0} for enzimOS. Existing partitions stay in place. enzimOS gets its own boot and system partitions.",
+                &[&system::human_size(app.partition_choices[i].bytes)],
+            ),
+            false,
+        ));
     }
     if app.secure_boot && app.partition_choice.is_some() {
         page = page.push(
@@ -545,52 +564,65 @@ fn review(app: &Installer, compact: bool) -> Element<'_, Message> {
                 .into_element(),
         );
     }
-    page.extend([
-        enz_preferences_group(rows).title(app.tr("Region")).into_element(),
-        if compact {
-            Element::from(column![enz_preferences_group(storage).title(app.tr("Storage")).into_element(),
-                enz_preferences_group(account).title(app.tr("Account")).into_element()].spacing(16.0))
-        } else {
-            Element::from(row![container(enz_preferences_group(storage).title(app.tr("Storage")).into_element()).width(Length::Fill),
-                container(enz_preferences_group(account).title(app.tr("Account")).into_element()).width(Length::Fill)].spacing(24.0))
-        },
-        enz_preferences_row(app.tr("Check the installation medium first"))
-            .subtitle(app.tr("Reads every package on the install drive before the disk is changed; adds a few minutes on slow USB drives. Each package is still signature-checked as it installs."))
-            .subtitle_wrap(true)
-            .icon("shield-check")
-            .control(enzui_widgets::switch::switch(app.check_media, Message::CheckMedia)
-                .id(iced::advanced::widget::Id::new("installer-check-media"))
-                .label(app.tr("Check the installation medium first")))
-            .into_element(),
-    ])
-    .spacing(12.0)
+    let region = enz_preferences_group(rows)
+        .title(app.tr("Region"))
+        .into_element();
+    let storage = enz_preferences_group(storage)
+        .title(app.tr("Storage"))
+        .into_element();
+    let account = enz_preferences_group(account)
+        .title(app.tr("Account"))
+        .into_element();
+    page = if compact {
+        page.extend([region, storage, account])
+    } else {
+        page.push(region).push(
+            row![
+                container(storage).width(Length::Fill),
+                container(account).width(Length::Fill)
+            ]
+            .spacing(24.0),
+        )
+    };
+    page.push(
+        enz_preferences_group(
+            enz_preferences_row(app.tr("Check the installation medium first"))
+                .subtitle(app.tr("Reads every package on the install drive before the disk is changed; adds a few minutes on slow USB drives. Each package is still signature-checked as it installs."))
+                .subtitle_wrap(true)
+                .icon("shield-check")
+                .control(enzui_widgets::switch::switch(app.check_media, Message::CheckMedia)
+                    .id(iced::advanced::widget::Id::new("installer-check-media"))
+                    .label(app.tr("Check the installation medium first")))
+                .into_element(),
+        )
+        .title(app.tr("Before installing"))
+        .into_element(),
+    )
+    .spacing(18.0)
     .into()
 }
 
-fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
+fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message> {
     let failed = matches!(app.outcome, Outcome::Failed(_));
-    let inset = if compact { 8.0 } else { 52.0 };
+    let inset = 0.0;
     let progress = enz_progress_bar(app.install_fraction)
         .tone(if failed {
             enzui_widgets::ProgressTone::Danger
         } else {
             enzui_widgets::ProgressTone::Accent
         })
+        .bar_height(10.0)
+        .bar_radius(5.0)
         .into_element();
-    let mut page = column![header(
-        "download",
-        if failed {
-            app.tr("Installation Failed")
-        } else {
-            app.tr("Installing enzimOS")
-        },
-        if failed {
-            app.tr("Your other disks were not changed.")
-        } else {
-            app.tr("This takes a few minutes. You can leave the computer on its own.")
-        }
-    )]
-    .spacing(if compact { 14.0 } else { 20.0 });
+    let mut page = column![].spacing(if compact { 14.0 } else { 18.0 });
+    if headers {
+        page = page.push(header(
+            "download",
+            installing_title(app),
+            installing_subtitle(app),
+        ));
+    }
+    let stage = app.stage.min(system::STAGES.len() - 1);
     let stages = system::STAGES
         .iter()
         .enumerate()
@@ -600,7 +632,7 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
             } else if i == app.stage && failed {
                 "circle-x"
             } else if i == app.stage {
-                "circle-dot"
+                "loader-circle"
             } else {
                 "circle"
             };
@@ -616,7 +648,9 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
             };
             row![
                 container(marker).width(22.0).center_x(22.0),
-                enz_text(app.tr(label)).tone(if i <= app.stage {
+                enz_text(app.tr(label)).tone(if i < app.stage {
+                    TextTone::Muted
+                } else if i == app.stage {
                     TextTone::Default
                 } else {
                     TextTone::Subtle
@@ -627,13 +661,24 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
             .into()
         })
         .collect::<Vec<Element<'_, Message>>>();
+    let current = if failed {
+        app.tr("The installer stopped")
+    } else {
+        app.tr(system::STAGES[stage].0)
+    };
     page = page.push(
-        container(column(stages).spacing(if compact { 4.0 } else { 9.0 })).padding([0.0, inset]),
-    );
-    page = page.push(
-        container(progress)
-            .padding([0.0, inset])
-            .width(Length::Fill),
+        column![
+            row![
+                enz_text(current).size(TextSize::Headline),
+                Space::new().width(Length::Fill),
+                enz_text(format!("{:.0}%", app.install_fraction * 100.0)).tone(TextTone::Muted)
+            ]
+            .align_y(Alignment::Center),
+            progress,
+            Space::new().height(4.0),
+            column(stages).spacing(if compact { 6.0 } else { 10.0 }),
+        ]
+        .spacing(12.0),
     );
     if let Outcome::Failed(error) = &app.outcome {
         page = page.push(
@@ -651,6 +696,7 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
         page = page.push(row![
             Space::new().width(Length::Fill),
             enz_button(app.tr("Quit Installer"), Message::Quit)
+                .icon("log-out")
                 .kind(ButtonKind::Secondary)
                 .into_element()
         ]);
@@ -744,6 +790,22 @@ fn installing(app: &Installer, compact: bool) -> Element<'_, Message> {
     page.into()
 }
 
+fn installing_title(app: &Installer) -> &str {
+    if matches!(app.outcome, Outcome::Failed(_)) {
+        app.tr("Installation Failed")
+    } else {
+        app.tr("Installing enzimOS")
+    }
+}
+
+fn installing_subtitle(app: &Installer) -> &str {
+    if matches!(app.outcome, Outcome::Failed(_)) {
+        app.tr("Your other disks were not changed.")
+    } else {
+        app.tr("This takes a few minutes. You can leave the computer on its own.")
+    }
+}
+
 fn terminal_button<'a>(icon: &'a str, label: &'a str, message: Message) -> Element<'a, Message> {
     let ink = iced::Color::from_rgb8(214, 222, 228);
     iced::widget::button(
@@ -769,62 +831,91 @@ fn terminal_button<'a>(icon: &'a str, label: &'a str, message: Message) -> Eleme
     .into()
 }
 
-fn finished(app: &Installer, compact: bool) -> Element<'_, Message> {
+fn finished(app: &Installer, _compact: bool) -> Element<'_, Message> {
+    let mut steps = column![].spacing(12.0);
+    let step = |n: &str, label: &'static str| -> Element<'_, Message> {
+        row![
+            container(
+                enz_text(n.to_owned())
+                    .size(TextSize::Callout)
+                    .tone(TextTone::Accent)
+            )
+            .width(26.0)
+            .height(26.0)
+            .center_x(26.0)
+            .center_y(26.0)
+            .style(|theme| {
+                let p = enzui_widgets::theme_lookup::palette(theme);
+                container::Style::default()
+                    .background(p.accent_soft)
+                    .border(iced::Border::default().rounded(13.0))
+            }),
+            enz_text(app.tr(label))
+        ]
+        .spacing(12.0)
+        .align_y(Alignment::Center)
+        .into()
+    };
+    if app.mok_fingerprint.is_some() {
+        steps = steps
+            .push(step("1", "Remove the install medium and restart."))
+            .push(step(
+                "2",
+                "In MokManager, choose Enroll key from disk and select ENROLL_THIS_KEY.cer.",
+            ))
+            .push(step(
+                "3",
+                "Unlock the disk with your passphrase, then sign in.",
+            ));
+    } else {
+        steps = steps
+            .push(step("1", "Remove the installation medium."))
+            .push(step("2", "Restart the computer."))
+            .push(step("3", "Sign in with the account you created."));
+    }
     let mut page = column![
         container(
-            row![
-                enzimos_mark(52.0),
-                enz_text(app.tr("enzimOS is installed")).size(TextSize::Title1)
+            column![
+                enz_text(app.tr("Next steps")).size(TextSize::Headline),
+                steps
             ]
-            .spacing(24.0)
-            .align_y(Alignment::Center)
+            .spacing(14.0)
         )
-        .padding(if compact { [24.0, 20.0] } else { [48.0, 52.0] }),
-    ];
+        .padding([18.0, 20.0])
+        .width(Length::Fill)
+        .style(card_style)
+    ]
+    .spacing(18.0);
+    if let Some(fingerprint) = &app.mok_fingerprint {
+        page = page.push(note(
+            "key-round",
+            format!("{} {fingerprint}", app.tr("Key fingerprint:")),
+        ));
+    }
     if app.cleanup_incomplete {
         page = page.push(enz_banner(app.tr("Sensitive installation inputs need cleanup"))
             .body(app.tr("Installation succeeded. Restart or shut down to clear the live environment. Do not reinstall.").to_owned())
             .tone(BannerTone::Warning).into_element());
     }
-    if let Some(fingerprint) = &app.mok_fingerprint {
-        page = page.push(
-            container(column![
-                enz_text(app.tr("Enroll your machine key at restart")).size(TextSize::Title2),
-                enz_text(app.tr("Remove the install medium. In MokManager, choose Enroll key from disk and select ENROLL_THIS_KEY.cer in the installed drive’s top folder. Check the fingerprint before enrolling.")),
-                enz_text(fingerprint.as_str()),
-                enz_text(app.tr("Unlock the disk with your passphrase at the first boot, then sign in to finish TPM unlock setup in Welcome.")),
-            ].spacing(12.0)).padding([0.0, 32.0]),
-        );
-    } else {
-        page = page.push(
-            container(
-                enz_text(app.tr("Remove the installation medium before starting enzimOS."))
-                    .tone(TextTone::Muted),
-            )
-            .padding([0.0, 32.0]),
-        );
-    }
-    page.push(Space::new().height(Length::Fill))
-        .push(
-            container(
-                row![
-                    enz_button(app.tr("Shut down"), Message::PowerOff)
-                        .icon("power")
-                        .kind(ButtonKind::Secondary)
-                        .into_element(),
-                    Space::new().width(Length::Fill),
-                    enz_button(app.tr("Restart Now"), Message::Restart)
-                        .icon("refresh-cw")
-                        .kind(ButtonKind::Accent)
-                        .into_element()
-                ]
-                .spacing(16.0)
-                .align_y(Alignment::Center),
-            )
-            .padding([24.0, 32.0]),
-        )
-        .height(Length::Fill)
-        .into()
+    page.into()
+}
+
+/// The finished page's actions.
+fn finished_actions(app: &Installer) -> Element<'_, Message> {
+    row![
+        Space::new().width(Length::Fill),
+        enz_button(app.tr("Shut Down"), Message::PowerOff)
+            .icon("power")
+            .kind(ButtonKind::Secondary)
+            .into_element(),
+        enz_button(app.tr("Restart Now"), Message::Restart)
+            .icon("rotate-ccw")
+            .kind(ButtonKind::Accent)
+            .into_element()
+    ]
+    .spacing(12.0)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 fn qr_dialog(app: &Installer, height: f32) -> Element<'_, Message> {
@@ -863,7 +954,7 @@ fn qr_dialog(app: &Installer, height: f32) -> Element<'_, Message> {
 fn network(app: &Installer) -> Element<'_, Message> {
     let mut body = column![
         row![
-            enz_text(app.tr("Connect now, or finish setup offline.")).tone(TextTone::Muted),
+            enz_text(app.tr("Connections")).size(TextSize::Headline),
             Space::new().width(Length::Fill),
             enz_button(app.tr("Refresh"), Message::NetworkRefresh)
                 .icon("refresh-cw")
@@ -909,16 +1000,16 @@ fn network(app: &Installer) -> Element<'_, Message> {
         );
         let mut networks = column![].spacing(2.0);
         for (i, ap) in app.network.wifi.iter().enumerate() {
-            let selected = app.network_selection == Some(i);
+            let secure = !ap.security.is_empty() && ap.security != "--";
             let detail = if ap.active {
                 app.tr("Connected").to_owned()
             } else if !ap.supported {
                 app.tr("Requires enterprise or legacy settings").into()
             } else {
-                let security = if ap.security == "--" || ap.security.is_empty() {
-                    app.tr("Open network")
-                } else {
+                let security = if secure {
                     &ap.security
+                } else {
+                    app.tr("Open network")
                 };
                 crate::i18n::format(
                     &app.localizer,
@@ -926,61 +1017,25 @@ fn network(app: &Installer) -> Element<'_, Message> {
                     &[("arg0", &security), ("arg1", &ap.signal)],
                 )
             };
-            let mut row = enz_preferences_row(&ap.ssid)
-                .icon(if ap.active { "circle-check" } else { "wifi" })
-                .subtitle(detail)
-                .id(crate::keyboard_nav::choice_id(&Message::NetworkSelect(i)).unwrap());
-            if !ap.active {
-                row = row
-                    .action("", Message::NetworkSelect(i))
-                    .enabled(!app.network_busy && ap.supported);
-            }
-            networks = networks.push(row.into_element());
-            if selected && !ap.active {
-                let secure = !ap.security.is_empty() && ap.security != "--";
-                let connect = enz_button(
-                    if secure {
-                        app.tr("Connect")
-                    } else {
-                        app.tr("Join network")
-                    },
-                    Message::NetworkConnect,
-                )
-                .icon("arrow-right")
-                .kind(ButtonKind::Accent)
-                .enabled(!app.network_busy && (!secure || !app.network_password.is_empty()))
-                .into_element();
-                let join: Element<'_, Message> = if secure {
-                    row![
-                        container(
-                            enz_secure_field(
-                                &app.network_password,
-                                Message::NetworkPassword,
-                                app.network_revealed,
-                                Message::NetworkReveal
-                            )
-                            .id(iced::advanced::widget::Id::new(
-                                "installer-network-password"
-                            ))
-                            .placeholder(crate::i18n::translate(&app.localizer, "Wi-Fi password"))
-                            .on_submit(Message::NetworkConnect)
-                            .into_element()
-                        )
-                        .width(Length::Fill),
-                        connect
-                    ]
-                    .spacing(10.0)
-                    .align_y(Alignment::Center)
-                    .into()
-                } else {
-                    row![Space::new().width(Length::Fill), connect].into()
-                };
-                networks = networks.push(container(join).padding(iced::Padding {
-                    top: 2.0,
-                    right: 12.0,
-                    bottom: 12.0,
-                    left: 52.0,
-                }));
+            let icon = if ap.signal >= 67 {
+                "wifi-high"
+            } else if ap.signal >= 34 {
+                "wifi"
+            } else {
+                "wifi-low"
+            };
+            if app.network_selection == Some(i) && !ap.active {
+                networks = networks.push(join_network(app, ap, icon, detail, secure));
+            } else {
+                networks = networks.push(choice_row(
+                    icon,
+                    ap.ssid.clone(),
+                    detail,
+                    String::new(),
+                    ap.active,
+                    !app.network_busy && ap.supported && !ap.active,
+                    Message::NetworkSelect(i),
+                ));
             }
         }
         if !app.network.wifi.is_empty() {
@@ -1001,49 +1056,92 @@ fn network(app: &Installer) -> Element<'_, Message> {
                 .into_element(),
         );
     }
-    body.push(
-        enz_text(
-            app.tr(
-                "Setup uses the packages on this installation drive. No updates are downloaded.",
-            ),
-        )
-        .size(TextSize::Callout)
-        .tone(TextTone::Muted),
-    )
+    body.push(note(
+        "package",
+        app.tr("Setup uses the packages on this installation drive. No updates are downloaded."),
+    ))
     .into()
 }
 
-const ENZIMOS_MARK: &[u8] = include_bytes!("../assets/enzimos-mark.svg");
-
-fn enzimos_mark<'a>(size: f32) -> iced::Element<'a, Message> {
-    enzui_widgets::icon::enz_icon_from_handle(iced::widget::svg::Handle::from_memory(ENZIMOS_MARK))
-        .size(size)
-        .tint_resolved(|theme| {
-            if enzui_widgets::theme_lookup::palette(theme).is_dark() {
-                iced::Color::from_rgb8(0xF1, 0xF0, 0xEE)
-            } else {
-                iced::Color::from_rgb8(0x1C, 0x1C, 0x1C)
-            }
+/// The chosen network, opened in place to join it: a password field with its
+/// show toggle and any error, then Cancel and Connect.
+fn join_network<'a>(
+    app: &'a Installer,
+    ap: &'a crate::network::AccessPoint,
+    icon: &'a str,
+    detail: String,
+    secure: bool,
+) -> Element<'a, Message> {
+    let mut body = column![
+        row![
+            enz_icon(icon).size(20.0).tint_theme_accent(),
+            column![
+                enz_text(ap.ssid.as_str()).tone(TextTone::Accent),
+                enz_text(detail)
+                    .size(TextSize::Caption)
+                    .tone(TextTone::Muted)
+            ]
+            .spacing(2.0)
+        ]
+        .spacing(12.0)
+        .align_y(Alignment::Center)
+    ]
+    .spacing(14.0);
+    if secure {
+        let field = enz_secure_field(
+            &app.network_password,
+            Message::NetworkPassword,
+            app.network_revealed,
+            Message::NetworkReveal,
+        )
+        .id(iced::advanced::widget::Id::new(
+            "installer-network-password",
+        ))
+        .label(crate::i18n::translate(&app.localizer, "Password"))
+        .placeholder(crate::i18n::translate(&app.localizer, "Wi-Fi password"))
+        .on_submit(Message::NetworkConnect);
+        let error = crate::i18n::translate(&app.localizer, &app.network_error);
+        body = body.push(if app.network_error.is_empty() {
+            field.into_element()
+        } else {
+            field.error(error).into_element()
+        });
+    }
+    body = body.push(
+        row![
+            Space::new().width(Length::Fill),
+            enz_button(app.tr("Cancel"), Message::NetworkCancel)
+                .kind(ButtonKind::Secondary)
+                .enabled(!app.network_busy)
+                .into_element(),
+            enz_button(
+                if app.network_busy {
+                    app.tr("Connecting…")
+                } else if secure {
+                    app.tr("Connect")
+                } else {
+                    app.tr("Join network")
+                },
+                Message::NetworkConnect
+            )
+            .icon("wifi")
+            .kind(ButtonKind::Accent)
+            .enabled(!app.network_busy && (!secure || !app.network_password.is_empty()))
+            .into_element()
+        ]
+        .spacing(10.0)
+        .align_y(Alignment::Center),
+    );
+    container(body)
+        .padding([14.0, 14.0])
+        .width(Length::Fill)
+        .style(|theme| {
+            let p = enzui_widgets::theme_lookup::palette(theme);
+            container::Style::default()
+                .background(p.surface_selected)
+                .border(iced::Border::default().rounded(10.0))
         })
         .into()
 }
 
-fn step_mark<'a>(app: &Installer) -> iced::Element<'a, Message> {
-    let step = app.step;
-    if step == Step::Welcome {
-        enzimos_mark(40.0)
-    } else {
-        let icon = if step == Step::Network
-            && app
-                .network
-                .devices
-                .iter()
-                .any(|device| device.kind == "ethernet" && device.state == "connected")
-        {
-            "network"
-        } else {
-            step.icon()
-        };
-        enz_icon(icon).size(36.0).tint_theme_accent().into()
-    }
-}
+const ENZIMOS_MARK: &[u8] = include_bytes!("../assets/enzimos-mark.svg");

@@ -32,12 +32,27 @@ impl Installer {
         Task::none()
     }
 
+    /// The shared theme, or the desktop's first-run theme when there is no
+    /// shared theme file, so the installer looks like the installed desktop.
     pub(crate) fn theme_tokens(&self) -> EnzTheme {
-        self.themes.theme().clone()
+        use enzui_core::theme_file::{ThemeLoadError, ThemeStatus};
+        let mut theme = self.themes.theme().clone();
+        if matches!(
+            self.themes.status(),
+            ThemeStatus::Default
+                | ThemeStatus::LastKnownGood {
+                    error: ThemeLoadError::Absent
+                }
+        ) {
+            let mode = theme.mode();
+            desktop_theme().apply(&mut theme, mode);
+        }
+        theme
     }
 
+    /// A flush page: the sidebar and page meet the window edge, which rounds them.
     pub(crate) fn tokens() -> ShellTokens {
-        ShellTokens::default()
+        ShellTokens::flat_page().edge_inset(0.0).pane_gutter(0.0)
     }
 
     pub(super) fn scan_disks(generation: u64, installing: bool) -> Task<Message> {
@@ -161,4 +176,13 @@ impl Installer {
             Message::NetworkResult(generation, result)
         })
     }
+}
+
+fn desktop_theme() -> &'static enzui_core::theme_file::ThemeDocument {
+    static THEME: std::sync::OnceLock<enzui_core::theme_file::ThemeDocument> =
+        std::sync::OnceLock::new();
+    THEME.get_or_init(|| {
+        enzui_core::theme_file::ThemeDocument::parse(include_str!("../assets/desktop-theme.toml"))
+            .expect("BUG: bundled desktop theme parses")
+    })
 }
