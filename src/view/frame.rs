@@ -275,13 +275,9 @@ fn actions(app: &Installer) -> Option<Element<'_, Message>> {
                 enz_icon("triangle-alert")
                     .size(16.0)
                     .tint_theme_tone(IconTone::Danger),
-                enz_text(format!(
-                    "{} {disk} {}",
-                    app.tr("Everything on"),
-                    app.tr("will be erased")
-                ))
-                .size(TextSize::Callout)
-                .tone(TextTone::Danger)
+                enz_text(app.trf("Everything on {0} will be erased", &[&disk]))
+                    .size(TextSize::Callout)
+                    .tone(TextTone::Danger)
             ]
             .spacing(8.0)
             .align_y(Alignment::Center),

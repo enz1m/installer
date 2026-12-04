@@ -329,13 +329,45 @@ const MESSAGES: &[(&str, &str)] = &[
     ("{0} will be erased", "app-0-will-be-erased-e4acb2"),
     ("{} · {} for enzimOS", "app-for-enzimos-d99214"),
     ("{} · {}. Existing partitions stay in place; enzimOS gets its own boot and system partitions.", "app-existing-partitions-stay-in-place-enzimos-gets-its-own-boot-and--d2719b"),
+    ("Allow SSH", "app-allow-ssh-41b501"),
+    ("Allow VNC", "app-allow-vnc-346afc"),
+    ("Before installing", "app-before-installing-88d707"),
+    ("Choose the disk for enzimOS and how to use it.", "app-choose-the-disk-for-enzimos-and-how-to-use-it-f5efad"),
+    ("Choose the language for the installer and your new system.", "app-choose-the-language-for-the-installer-and-your-ne-ca8fcf"),
+    ("Connect to a network first", "app-connect-to-a-network-first-17c9b8"),
+    ("Connecting…", "app-connecting-72021e"),
+    ("Connections", "app-connections-dc2731"),
+    ("Done", "app-done-11a676"),
+    ("Everything on {0} will be erased", "app-everything-on-0-will-be-erased-d18ef5"),
+    ("Installer", "app-installer-bb6b12"),
+    ("Nothing is kept on the installed system.", "app-nothing-is-kept-on-the-installed-system-2aaa68"),
+    ("On · local network only", "app-on-local-network-only-8f64ff"),
+    ("Open Network", "app-open-network-e9db4e"),
+    ("Pick the layout that matches your keyboard, then try it out.", "app-pick-the-layout-that-matches-your-keyboard-then-t-4131c3"),
+    ("Protect your files if the computer is lost or stolen.", "app-protect-your-files-if-the-computer-is-lost-or-sto-8d8053"),
+    ("Remote help", "app-remote-help-79c28d"),
+    ("Remote help could not change", "app-remote-help-could-not-change-6df19b"),
+    ("Remote help over SSH", "app-remote-help-over-ssh-ab8713"),
+    ("Remote help over VNC", "app-remote-help-over-vnc-d0649f"),
+    ("Remote help works over your local network. Connect to Wi-Fi or plug in a cable, then turn it on here.", "app-remote-help-works-over-your-local-network-connect-95ba05"),
+    ("Set where you are so the clock and calendar are right.", "app-set-where-you-are-so-the-clock-and-calendar-are-r-0ad84d"),
+    ("Someone on your local network can see and control this screen to help with the installation.", "app-someone-on-your-local-network-can-see-and-control-0986e0"),
+    ("Someone on your local network can sign in to this computer to help with the installation.", "app-someone-on-your-local-network-can-sign-in-to-this-b0cec8"),
+    ("Startup", "app-startup-65d482"),
+    ("The helper can act as an administrator. Turn this off when you're done; the password then stops working.", "app-the-helper-can-act-as-an-administrator-turn-this-c13eb6"),
+    ("The helper sees and controls this screen. Turn this off when you're done; the password then stops working.", "app-the-helper-sees-and-controls-this-screen-turn-thi-3fe12d"),
+    ("Try your layout", "app-try-your-layout-308b9d"),
+    ("Turning off…", "app-turning-off-c62412"),
+    ("Turning on…", "app-turning-on-63fd4d"),
+    ("Address", "app-address-56ef8f"),
+    ("Connect with", "app-connect-with-7305bf"),
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn spanish_language_selection_preserves_choices_and_catalogs_resolve_without_fallback() {
+    fn spanish_language_selection_preserves_choices() {
         let (mut app, _) = crate::Installer::new(true);
         app.keyboard_touched = true;
         app.zone_touched = true;
@@ -354,6 +386,10 @@ mod tests {
         assert_eq!((app.keyboard, app.zone.clone(), app.disk), choices);
         let _ = app.update(crate::Message::Language(usize::MAX));
         assert_eq!(app.language, spanish);
+    }
+
+    #[test]
+    fn every_installer_language_resolves_the_full_catalog() {
         let mut arguments = Arguments::new();
         let resources = include_str!("../assets/locales/en-US.ftl");
         let mut rest = resources;
@@ -366,7 +402,12 @@ mod tests {
             }
             rest = tail;
         }
-        for (locale, language) in [("es_MX.UTF-8", "es"), ("pl_PL.UTF-8", "pl")] {
+        for &(_, locale, _, _) in crate::system::LANGUAGES {
+            let language = if locale.starts_with("en_") {
+                "en-US"
+            } else {
+                locale.split_once('_').unwrap().0
+            };
             let localizer = for_locale(locale);
             for (_, key) in MESSAGES {
                 let message = localizer.resolve(key, Some(&arguments));
