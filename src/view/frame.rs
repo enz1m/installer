@@ -278,14 +278,19 @@ fn actions(app: &Installer) -> Option<Element<'_, Message>> {
                 enz_text(app.trf("Everything on {0} will be erased", &[&disk]))
                     .size(TextSize::Callout)
                     .tone(TextTone::Danger)
+                    .width(Length::Fill)
+                    .wrapping(iced::widget::text::Wrapping::WordOrGlyph)
             ]
             .spacing(8.0)
-            .align_y(Alignment::Center),
+            .align_y(Alignment::Center)
+            .width(Length::Fill),
         );
-    } else if let Some(blocker) = blocker_text(app) {
-        bar = bar.push(blocker);
+    } else {
+        if let Some(blocker) = blocker_text(app) {
+            bar = bar.push(blocker);
+        }
+        bar = bar.push(Space::new().width(Length::Fill));
     }
-    bar = bar.push(Space::new().width(Length::Fill));
     if let Some(back) = back_button(app) {
         bar = bar.push(back);
     }
