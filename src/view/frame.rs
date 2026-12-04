@@ -176,7 +176,7 @@ const WORDMARK: &[u8] = include_bytes!("../../assets/enzimos-wordmark.svg");
 
 fn wordmark<'a>(height: f32) -> Element<'a, Message> {
     iced::widget::svg(iced::widget::svg::Handle::from_memory(WORDMARK))
-        .width(height * 9.825)
+        .width(height * 9.83)
         .height(height)
         .style(|theme, _| iced::widget::svg::Style {
             color: Some(enzui_widgets::theme_lookup::palette(theme).text),
