@@ -936,7 +936,7 @@ fn retry_actions(app: &Installer) -> Element<'_, Message> {
             .icon("log-out")
             .kind(ButtonKind::Secondary)
             .into_element(),
-        enz_button(app.tr("Try again"), Message::TryAgain)
+        enz_button(app.tr("Try Again"), Message::TryAgain)
             .id("installer-try-again".into())
             .enabled(!app.power_pending)
             .icon("rotate-ccw")
