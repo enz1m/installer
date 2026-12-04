@@ -434,9 +434,21 @@ impl Installer {
 
     pub(crate) fn zone_parts(&self, zone: &str) -> (String, String) {
         let (city, region) = system::zone_parts(zone);
+        let region = region.map_or_else(
+            || self.tr("Coordinated Universal Time").to_owned(),
+            |region| {
+                let (area, subdivision) = region.split_once(" · ").unwrap_or((&region, ""));
+                let area = i18n::translate(&self.localizer, area);
+                if subdivision.is_empty() {
+                    area
+                } else {
+                    format!("{area} · {subdivision}")
+                }
+            },
+        );
         (
             self.localized_zone_city(zone).unwrap_or(&city).to_owned(),
-            region.unwrap_or_else(|| self.tr("Coordinated Universal Time").to_owned()),
+            region,
         )
     }
 

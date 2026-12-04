@@ -361,6 +361,16 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Turning on…", "app-turning-on-63fd4d"),
     ("Address", "app-address-56ef8f"),
     ("Connect with", "app-connect-with-7305bf"),
+    ("Africa", "app-time-zone-region-africa"),
+    ("America", "app-time-zone-region-america"),
+    ("Antarctica", "app-time-zone-region-antarctica"),
+    ("Arctic", "app-time-zone-region-arctic"),
+    ("Asia", "app-time-zone-region-asia"),
+    ("Atlantic", "app-time-zone-region-atlantic"),
+    ("Australia", "app-time-zone-region-australia"),
+    ("Europe", "app-time-zone-region-europe"),
+    ("Indian", "app-time-zone-region-indian"),
+    ("Pacific", "app-time-zone-region-pacific"),
 ];
 
 #[cfg(test)]
