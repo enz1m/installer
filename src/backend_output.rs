@@ -7,6 +7,7 @@ const LOOKAHEAD: usize = 1024; // validated secrets are at most 1000 bytes
 pub(crate) struct Line {
     pub(crate) text: String,
     pub(crate) passed: bool,
+    pub(crate) failure: bool,
     pub(crate) cleanup_incomplete: bool,
     pub(crate) stage: Option<usize>,
 }
@@ -53,6 +54,8 @@ impl<R: AsyncRead + Unpin> Lines<R> {
                     && v["installation_completed"] == true
                     && v["status"] == "installed-cleanup-incomplete"
             });
+        let failure = raw.starts_with("Installation failed: ")
+            || raw.starts_with("Googlebook installation stopped: ");
         let stage = crate::system::stage_of(&raw);
         let line = redact(&raw, secrets);
         self.prefix.zeroize();
@@ -60,6 +63,7 @@ impl<R: AsyncRead + Unpin> Lines<R> {
         Line {
             text: bounded(line, truncated),
             passed,
+            failure,
             cleanup_incomplete,
             stage,
         }

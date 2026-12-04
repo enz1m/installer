@@ -46,6 +46,7 @@ mod steps;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Outcome {
+    Idle,
     Running,
     Done,
     Failed(String),
@@ -121,6 +122,8 @@ pub(crate) enum Message {
     DismissExit,
     Reset,
     PowerOff,
+    PowerResult(Result<(), String>),
+    TryAgain,
     Modal(enzui_widgets::modal_host::ModalHostEvent),
     Restart,
     Quit,
@@ -177,6 +180,8 @@ pub(crate) struct Installer {
     discovery_selection: Option<system::Disk>,
     pending_install: Option<system::Plan>,
     pub(crate) cleanup_incomplete: bool,
+    power_pending: bool,
+    power_error: String,
     pub(crate) disk: Option<usize>,
     pub(crate) partition_choices: Vec<system::PartitionChoice>,
     pub(crate) partition_choice: Option<usize>,
@@ -220,13 +225,12 @@ pub(crate) struct Installer {
 impl Installer {
     fn new(demo: bool) -> (Self, Task<Message>) {
         let (mut themes, theme_boot) = ThemeIntegration::boot();
-        if let Ok(mode) = std::env::var("ENZIMOS_INSTALLER_THEME") {
-            themes.set_mode_override(Some(if mode == "dark" {
-                enzui_theme::EnzThemeMode::Dark
-            } else {
-                enzui_theme::EnzThemeMode::Light
-            }));
-        }
+        let mode = if std::env::var("ENZIMOS_INSTALLER_THEME").as_deref() == Ok("dark") {
+            enzui_theme::EnzThemeMode::Dark
+        } else {
+            enzui_theme::EnzThemeMode::Light
+        };
+        themes.set_mode_override(Some(mode));
         let (app, boot) = Self::with_themes(demo, themes);
         // Remote help always starts off, also after the installer restarts.
         let remote = if demo {
@@ -318,6 +322,8 @@ impl Installer {
                 discovery_selection: None,
                 pending_install: None,
                 cleanup_incomplete: false,
+                power_pending: false,
+                power_error: String::new(),
                 disk,
                 partition_choices: Vec::new(),
                 partition_choice: None,
@@ -347,7 +353,7 @@ impl Installer {
                 revealed: Vec::new(),
                 stage: 0,
                 lines: Vec::new(),
-                outcome: Outcome::Running,
+                outcome: Outcome::Idle,
                 show_log: false,
                 full_log: String::new(),
                 log_transfer: None,
@@ -873,11 +879,23 @@ impl Installer {
                 system::Progress::Done => self.finish_install(false),
                 system::Progress::CleanupIncomplete => self.finish_install(true),
                 system::Progress::Failed(error) => {
-                    self.clear_secrets();
+                    self.revealed.clear();
                     self.outcome = Outcome::Failed(error);
                     self.show_log = true;
                 }
             },
+            Message::TryAgain => {
+                if !self.power_pending && matches!(self.outcome, Outcome::Failed(_)) {
+                    self.step = Step::Review;
+                    self.reached = Step::Review;
+                    self.outcome = Outcome::Idle;
+                    self.show_log = false;
+                    self.log_transfer = None;
+                    self.exit_menu = false;
+                    self.power_error.clear();
+                    return keyboard_nav::page_focus(self);
+                }
+            }
             Message::Theme(dark) => {
                 self.dark = dark;
                 self.themes.set_mode_override(Some(if dark {
@@ -963,12 +981,26 @@ impl Installer {
                 }
             }
             Message::Reset => return self.reset(),
-            Message::PowerOff => {
-                if !(self.step == Step::Installing && self.outcome == Outcome::Running) {
-                    system::poweroff(self.demo);
-                    if self.demo {
-                        return iced::exit();
-                    }
+            action @ (Message::PowerOff | Message::Restart) => {
+                if self.power_pending
+                    || (self.step == Step::Installing && self.outcome == Outcome::Running)
+                {
+                    return Task::none();
+                }
+                if self.demo {
+                    return iced::exit();
+                }
+                self.power_error.clear();
+                self.power_pending = true;
+                return Task::perform(
+                    system::power(matches!(action, Message::Restart)),
+                    Message::PowerResult,
+                );
+            }
+            Message::PowerResult(result) => {
+                if let Err(error) = result {
+                    self.power_pending = false;
+                    self.power_error = error;
                 }
             }
             Message::ShowQr => {
@@ -1069,15 +1101,6 @@ impl Installer {
                         "install-terminal",
                         iced::widget::operation::Animation::Instant,
                     );
-                }
-            }
-            Message::Restart => {
-                if self.step == Step::Installing && self.outcome == Outcome::Running {
-                    return Task::none();
-                }
-                system::restart(self.demo);
-                if self.demo {
-                    return iced::exit();
                 }
             }
             Message::Window(command) => {

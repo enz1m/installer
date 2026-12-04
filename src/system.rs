@@ -739,8 +739,63 @@ async fn run_backend(
     plan: &Plan,
     out: &mut iced::futures::channel::mpsc::Sender<Progress>,
 ) -> Result<bool, String> {
+    use std::io::Write as _;
+
+    let mut log = std::fs::OpenOptions::new()
+        .append(true)
+        .open(log_path())
+        .map_err(|error| format!("Cannot open {}: {error}", log_path().display()))?;
+    writeln!(log, "\n=== Installation attempt ===").map_err(log_error)?;
+    let result = run_worker(plan, out, &mut log).await;
+    if let Err(error) = &result {
+        if let Err(write_error) = writeln!(log, "{error}") {
+            return Err(format!("{error}\n{}", log_error(write_error)));
+        }
+    }
+    result
+}
+
+fn log_error(error: std::io::Error) -> String {
+    format!("Cannot write {}: {error}", log_path().display())
+}
+
+fn log_answers(
+    answers: &str,
+    secrets: &[&str],
+    log: &mut impl std::io::Write,
+) -> std::io::Result<()> {
+    for line in answers.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if !matches!(
+            key,
+            "ENZIMOS_PASSWORD" | "ENZIMOS_PASSPHRASE" | "ENZIMOS_RECOVERY_KEY"
+        ) {
+            writeln!(
+                log,
+                "{key}={}",
+                crate::backend_output::redact(value, secrets)
+            )?;
+        }
+    }
+    Ok(())
+}
+
+async fn run_worker(
+    plan: &Plan,
+    out: &mut iced::futures::channel::mpsc::Sender<Progress>,
+    log: &mut std::fs::File,
+) -> Result<bool, String> {
+    use std::io::Write as _;
     use tokio::io::AsyncWriteExt as _;
+    let secrets = [
+        plan.password.as_str(),
+        plan.passphrase.as_str(),
+        plan.recovery_key.as_str(),
+    ];
     let answers = plan.answers()?;
+    log_answers(&answers, &secrets, log).map_err(log_error)?;
     let mut command = if is_root() {
         tokio::process::Command::new(UI_INSTALL_HELPER)
     } else {
@@ -755,24 +810,18 @@ async fn run_backend(
         .spawn()
         .map_err(|error| format!("cannot start the installer: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("installer input unavailable")?;
-    stdin
-        .write_all(answers.as_bytes())
-        .await
-        .map_err(|error| format!("cannot pass the answers: {error}"))?;
+    let input_error = stdin.write_all(answers.as_bytes()).await.err();
     drop(stdin);
     drop(answers);
     let stdout = child.stdout.take().ok_or("installer output unavailable")?;
     let stderr = child.stderr.take().ok_or("installer output unavailable")?;
     let mut lines = crate::backend_output::Lines::new(stdout);
     let mut errors = crate::backend_output::Lines::new(stderr);
-    let secrets = [
-        plan.password.as_str(),
-        plan.passphrase.as_str(),
-        plan.recovery_key.as_str(),
-    ];
     let mut cleanup_incomplete = false;
     let mut last = String::new();
     let mut last_error = String::new();
+    let mut failure = None;
+    let mut write_error = None;
     let mut passed = false;
     // The backend can emit the failure reason after closing stdout.
     let (mut out_open, mut err_open) = (true, true);
@@ -789,6 +838,9 @@ async fn run_backend(
             () = &mut grace => break,
             line = lines.next_line(&secrets), if out_open => match line {
                 Ok(Some(line)) => {
+                    if let Err(error) = writeln!(log, "{}", line.text) {
+                        write_error.get_or_insert(error);
+                    }
                     passed |= line.passed;
                     cleanup_incomplete |= line.cleanup_incomplete;
                     if let Some(stage) = line.stage { let _ = out.send(Progress::Stage(stage)).await; }
@@ -797,12 +849,28 @@ async fn run_backend(
                 _ => out_open = false,
             },
             line = errors.next_line(&secrets), if err_open => match line {
-                Ok(Some(line)) => if !line.text.trim().is_empty() { last_error = line.text.clone(); let _ = out.send(Progress::Line(line.text)).await; },
+                Ok(Some(line)) => {
+                    if let Err(error) = writeln!(log, "{}", line.text) {
+                        write_error.get_or_insert(error);
+                    }
+                    if line.failure {
+                        failure = Some(line.text.clone());
+                    }
+                    if !line.text.trim().is_empty() {
+                        last_error = line.text.clone();
+                        let _ = out.send(Progress::Line(line.text)).await;
+                    }
+                },
                 _ => err_open = false,
             },
         }
     }
-    if !last_error.is_empty() {
+    if let Some(error) = write_error {
+        let _ = out.send(Progress::Line(log_error(error))).await;
+    }
+    if let Some(reason) = failure {
+        last = reason;
+    } else if !last_error.is_empty() {
         last = last_error;
     }
     let status = match exit_status {
@@ -813,34 +881,42 @@ async fn run_backend(
         Ok(cleanup_incomplete)
     } else {
         Err(if last.is_empty() {
-            format!("installer exited with {status}")
+            input_error.map_or_else(
+                || format!("Installer exited with {status}"),
+                |error| format!("Cannot pass the answers: {error}"),
+            )
         } else {
             last
         })
     }
 }
 
-/// Restart after a successful installation (the live medium's session is root).
-pub(crate) fn restart(demo: bool) {
-    power(demo, "reboot");
-}
-
-pub(crate) fn poweroff(demo: bool) {
-    power(demo, "poweroff");
-}
-
-fn power(demo: bool, action: &str) {
-    if !demo {
-        let mut command = if is_root() {
-            std::process::Command::new("/usr/bin/systemctl")
-        } else {
-            std::process::Command::new("/usr/bin/sudo")
-        };
-        if !is_root() {
-            command.args(["-n", "/usr/bin/systemctl"]);
-        }
-        let _ = command.arg(action).status();
+pub(crate) async fn power(restart: bool) -> Result<(), String> {
+    let action = if restart { "reboot" } else { "poweroff" };
+    let mut command = if is_root() {
+        tokio::process::Command::new("/usr/bin/systemctl")
+    } else {
+        let mut sudo = tokio::process::Command::new("/usr/bin/sudo");
+        sudo.args(["-n", "--", "/usr/bin/systemctl"]);
+        sudo
+    };
+    let output = command
+        .args(["--no-block", action])
+        .output()
+        .await
+        .map_err(|error| format!("{action}: {error}"))?;
+    if output.status.success() {
+        return Ok(());
     }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    Err(format!(
+        "{action}: {}",
+        if stderr.trim().is_empty() {
+            output.status.to_string()
+        } else {
+            stderr.trim().to_owned()
+        }
+    ))
 }
 
 pub(crate) fn log_path() -> PathBuf {
@@ -866,6 +942,22 @@ mod tests {
         assert!(text.contains("ENZIMOS_ENCRYPT=no\n") && !text.contains("PASSPHRASE"));
         assert!(text.contains("ENZIMOS_VERIFY_MEDIA=yes\n"));
         assert!(text.contains("ENZIMOS_DISK_SEQUENCE=7\n"));
+    }
+
+    #[test]
+    fn answer_log_omits_all_secret_fields_and_redacts_values() {
+        let answers = "ENZIMOS_HOSTNAME=fixture\nENZIMOS_FULLNAME=private-password\nENZIMOS_PASSWORD=private-password\nENZIMOS_PASSPHRASE=private-phrase\nENZIMOS_RECOVERY_KEY=private-key\n";
+        let mut log = Vec::new();
+        log_answers(
+            answers,
+            &["private-password", "private-phrase", "private-key"],
+            &mut log,
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(log).unwrap(),
+            "ENZIMOS_HOSTNAME=fixture\nENZIMOS_FULLNAME=[redacted]\n"
+        );
     }
 
     #[test]

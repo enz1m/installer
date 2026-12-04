@@ -80,7 +80,11 @@ fn sidebar(app: &Installer, height: f32) -> Element<'_, Message> {
                 .into_element(),
         );
     }
-    bottom = bottom.push(theme_toggle(app));
+    bottom = bottom.push(
+        container(theme_toggle(app))
+            .width(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Right),
+    );
     column![
         titlebar_drag_region(brand(app, short)).on_gesture(Message::Window),
         steps(app, room),
@@ -160,6 +164,8 @@ fn steps(app: &Installer, room: usize) -> Element<'_, Message> {
             .enabled(!installing && step <= app.reached || now);
         row = if done {
             row.trailing(enz_icon("circle-check").size(16.0).tint_theme_accent())
+        } else if now && installing && app.outcome == Outcome::Running {
+            row.trailing(enzui_widgets::enz_spinner().size(16.0).into_element())
         } else if now {
             row.trailing(enz_icon("circle").size(16.0).tint_theme_accent())
         } else {
@@ -233,6 +239,8 @@ fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
     ];
     if app.step == Step::Finished {
         layout = layout.push(container(finished_actions(app)).padding([16.0, 32.0]));
+    } else if matches!(app.outcome, Outcome::Failed(_)) {
+        layout = layout.push(container(retry_actions(app)).padding([16.0, 32.0]));
     } else if let Some(bar) = actions(app) {
         layout = layout.push(bar);
     }

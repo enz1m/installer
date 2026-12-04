@@ -69,7 +69,7 @@ fn exit_menu_preserves_edits_and_reset_clears_secrets() {
 #[test]
 fn active_installation_cannot_be_reset() {
     let (mut app, _) = Installer::new(true);
-    app.step = Step::Installing;
+    let _ = app.begin_install();
     let _ = app.update(Message::Reset);
     assert_eq!(app.step, Step::Installing);
     let _ = app.update(Message::Window(WindowCommand::Close));
@@ -143,4 +143,24 @@ fn warsaw_matches_its_polish_and_iana_names() {
     }
     assert_eq!(app.zone_parts("Europe/Warsaw").0, "Warszawa");
     assert_eq!(app.plan().timezone, "Europe/Warsaw");
+}
+
+#[test]
+fn retry_keeps_reviewed_answers_and_hides_secrets() {
+    let (mut app, _) = Installer::new(true);
+    app.password = "account password".into();
+    app.passphrase = "disk phrase".into();
+    app.recovery_key = "recovery key".into();
+    app.revealed.push("password");
+    let reviewed = app.plan();
+    let _ = app.begin_install();
+    let _ = app.update(Message::Progress(system::Progress::Failed(
+        "test failure".into(),
+    )));
+    assert!(app.revealed.is_empty());
+    let _ = app.update(Message::TryAgain);
+    assert_eq!(app.step, Step::Review);
+    assert_eq!(app.reached, Step::Review);
+    assert_eq!(app.plan(), reviewed);
+    assert!(!app.show_log);
 }

@@ -94,8 +94,9 @@ fn network_notice(app: &Installer) -> Option<Element<'_, Message>> {
 }
 
 fn theme_toggle(app: &Installer) -> Element<'_, Message> {
-    let toggle = enzui_widgets::switch::switch(app.dark, Message::Theme)
+    enzui_widgets::switch::switch(app.dark, Message::Theme)
         .id(iced::advanced::widget::Id::new("installer-theme"))
+        .thumb_icon(if app.dark { "moon" } else { "sun" })
         .label(app.tr("Dark appearance"))
         .colors(|theme, state| {
             let mut colors = enzui_widgets::switch::default_colors(theme, state);
@@ -109,20 +110,13 @@ fn theme_toggle(app: &Installer) -> Element<'_, Message> {
                 };
             }
             colors
-        });
-    row![
-        enz_icon("sun").size(16.0).tint_theme_tone(IconTone::Muted),
-        toggle,
-        enz_icon("moon").size(16.0).tint_theme_tone(IconTone::Muted)
-    ]
-    .spacing(8.0)
-    .align_y(Alignment::Center)
-    .into()
+        })
+        .into()
 }
 
 fn exit_dialog(app: &Installer) -> Element<'_, Message> {
     let busy = (app.step == Step::Installing && app.outcome == Outcome::Running) || app.disks_busy;
-    let body = column![
+    let mut body = column![
         header(
             "power",
             app.tr("Installation options"),
@@ -132,8 +126,6 @@ fn exit_dialog(app: &Installer) -> Element<'_, Message> {
                 app.tr("Start over, or turn off this computer.")
             }
         ),
-        // A failed real install keeps its disk and mount state for diagnosis; only a reboot
-        // gives the next attempt a fresh start.
         enz_button(app.tr("Restart installation"), Message::Reset)
             .icon("rotate-ccw")
             .kind(ButtonKind::Secondary)
@@ -146,12 +138,12 @@ fn exit_dialog(app: &Installer) -> Element<'_, Message> {
         enz_button(app.tr("Reboot computer"), Message::Restart)
             .icon("refresh-cw")
             .kind(ButtonKind::Secondary)
-            .enabled(!busy)
+            .enabled(!busy && !app.power_pending)
             .into_element(),
         enz_button(app.tr("Shut down"), Message::PowerOff)
             .icon("power")
             .kind(ButtonKind::Secondary)
-            .enabled(!busy)
+            .enabled(!busy && !app.power_pending)
             .into_element(),
         enz_divider().into_element(),
         row![
@@ -162,6 +154,9 @@ fn exit_dialog(app: &Installer) -> Element<'_, Message> {
         ],
     ]
     .spacing(16.0);
+    if !app.power_error.is_empty() {
+        body = body.push(power_error(app));
+    }
     enz_modal_surface(body.into())
         .width(520.0)
         .padding(24.0)
@@ -616,6 +611,7 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
     let failed = matches!(app.outcome, Outcome::Failed(_));
     let inset = 0.0;
     let progress = enz_progress_bar(app.install_fraction)
+        .busy(app.outcome == Outcome::Running)
         .tone(if failed {
             enzui_widgets::ProgressTone::Danger
         } else {
@@ -637,24 +633,23 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
         .iter()
         .enumerate()
         .map(|(i, (label, _))| {
-            let icon = if i < app.stage {
-                "circle-check"
-            } else if i == app.stage && failed {
-                "circle-x"
-            } else if i == app.stage {
-                "loader-circle"
+            let marker: Element<'_, Message> = if i < stage {
+                enz_icon("circle-check")
+                    .size(18.0)
+                    .tint_theme_tone(IconTone::Success)
+                    .into()
+            } else if i > stage {
+                enz_icon("circle")
+                    .size(18.0)
+                    .tint_theme_tone(IconTone::Subtle)
+                    .into()
+            } else if failed {
+                enz_icon("circle-x")
+                    .size(18.0)
+                    .tint_theme_tone(IconTone::Danger)
+                    .into()
             } else {
-                "circle"
-            };
-            let marker = enz_icon(icon).size(18.0);
-            let marker = if i < app.stage {
-                marker.tint_theme_tone(IconTone::Success)
-            } else if i == app.stage && failed {
-                marker.tint_theme_tone(IconTone::Danger)
-            } else if i == app.stage {
-                marker.tint_theme_accent()
-            } else {
-                marker.tint_theme_tone(IconTone::Subtle)
+                enzui_widgets::enz_spinner().size(18.0).into_element()
             };
             row![
                 container(marker).width(22.0).center_x(22.0),
@@ -691,25 +686,20 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
         .spacing(12.0),
     );
     if let Outcome::Failed(error) = &app.outcome {
+        let mut detail = error.clone();
+        if !app.demo && system::log_path().is_file() {
+            detail.push('\n');
+            detail.push_str(&app.trf(
+                "The full log is in {0}.",
+                &[&system::log_path().display().to_string()],
+            ));
+        }
         page = page.push(
             enz_banner(app.tr("The installer stopped"))
-                .body(format!(
-                    "{error}\n{}\nTo try again, restart the computer from the installation drive.",
-                    app.trf(
-                        "The full log is in {0}.",
-                        &[&system::log_path().display().to_string()]
-                    )
-                ))
+                .body(detail)
                 .tone(BannerTone::Danger)
                 .into_element(),
         );
-        page = page.push(row![
-            Space::new().width(Length::Fill),
-            enz_button(app.tr("Quit Installer"), Message::Quit)
-                .icon("log-out")
-                .kind(ButtonKind::Secondary)
-                .into_element()
-        ]);
     }
     if !app.show_log {
         let toggle = enz_button(app.tr("Show Details"), Message::ToggleLog)
@@ -910,15 +900,23 @@ fn finished(app: &Installer, _compact: bool) -> Element<'_, Message> {
     page.into()
 }
 
-/// The finished page's actions.
-fn finished_actions(app: &Installer) -> Element<'_, Message> {
+fn power_error(app: &Installer) -> Element<'_, Message> {
+    enz_banner(app.tr("Power command failed"))
+        .body(app.power_error.clone())
+        .tone(BannerTone::Danger)
+        .into_element()
+}
+
+fn retry_actions(app: &Installer) -> Element<'_, Message> {
     row![
         Space::new().width(Length::Fill),
-        enz_button(app.tr("Shut Down"), Message::PowerOff)
-            .icon("power")
+        enz_button(app.tr("Quit Installer"), Message::Quit)
+            .icon("log-out")
             .kind(ButtonKind::Secondary)
             .into_element(),
-        enz_button(app.tr("Restart Now"), Message::Restart)
+        enz_button(app.tr("Try again"), Message::TryAgain)
+            .id("installer-try-again".into())
+            .enabled(!app.power_pending)
             .icon("rotate-ccw")
             .kind(ButtonKind::Accent)
             .into_element()
@@ -926,6 +924,32 @@ fn finished_actions(app: &Installer) -> Element<'_, Message> {
     .spacing(12.0)
     .align_y(Alignment::Center)
     .into()
+}
+
+/// The finished page's actions.
+fn finished_actions(app: &Installer) -> Element<'_, Message> {
+    let actions = row![
+        Space::new().width(Length::Fill),
+        enz_button(app.tr("Shut Down"), Message::PowerOff)
+            .id("installer-finish-poweroff".into())
+            .icon("power")
+            .kind(ButtonKind::Secondary)
+            .enabled(!app.power_pending)
+            .into_element(),
+        enz_button(app.tr("Restart Now"), Message::Restart)
+            .id("installer-finish-reboot".into())
+            .icon("rotate-ccw")
+            .kind(ButtonKind::Accent)
+            .enabled(!app.power_pending)
+            .into_element()
+    ]
+    .spacing(12.0)
+    .align_y(Alignment::Center);
+    let mut footer = column![].spacing(12.0);
+    if !app.power_error.is_empty() {
+        footer = footer.push(power_error(app));
+    }
+    footer.push(actions).into()
 }
 
 fn qr_dialog(app: &Installer, height: f32) -> Element<'_, Message> {
