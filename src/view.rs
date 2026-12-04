@@ -682,11 +682,15 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
         .into()
     });
     if let Outcome::Failed(error) = &app.outcome {
-        let uncertain = system::storage_uncertain(error);
+        let uncertain = error.restart_required;
         let mut detail = if uncertain {
-            format!("{}\n{}", app.tr(RESTART_BODY), failure_reason(error))
+            format!(
+                "{}\n{}",
+                app.tr(RESTART_BODY),
+                failure_reason(&error.detail)
+            )
         } else {
-            failure_reason(error)
+            failure_reason(&error.detail)
         };
         if !app.demo && system::log_path().is_file() {
             detail.push('\n');
@@ -941,7 +945,7 @@ fn power_error(app: &Installer) -> Element<'_, Message> {
 const RESTART_BODY: &str = "The installer stopped while it was changing this disk, so the disk may be partly changed. It won't write to the disk again until the computer restarts. Restart from the installation medium, then choose the disk and review the plan again.";
 
 fn retry_actions(app: &Installer) -> Element<'_, Message> {
-    if matches!(&app.outcome, Outcome::Failed(error) if system::storage_uncertain(error)) {
+    if matches!(&app.outcome, Outcome::Failed(error) if error.restart_required) {
         return finished_actions(app);
     }
     row![
@@ -1218,23 +1222,6 @@ const ENZIMOS_MARK: &[u8] = include_bytes!("../assets/enzimos-mark.svg");
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn only_partly_changed_disks_ask_for_a_restart() {
-        for refusal in [
-            "Installation failed: disk selection changed or lacks an identity. Select the disk again or use a /dev/disk/by-id path for unattended installation",
-            "Googlebook installation stopped: ENZIMOS_VERIFY_MEDIA must be yes or no",
-        ] {
-            assert!(!crate::system::storage_uncertain(refusal), "{refusal}");
-        }
-        for uncertain in [
-            "Installation failed: installer reviewed partition allocation: disk erase tool failed; inspect this attempt before any further operation",
-            "Installation failed: answer area already mounted; fresh preparation required",
-            "Installation failed: partition tool failed; this attempt cannot be replayed",
-        ] {
-            assert!(crate::system::storage_uncertain(uncertain), "{uncertain}");
-        }
-    }
-
     #[test]
     fn failure_reason_drops_the_worker_prefix() {
         assert_eq!(

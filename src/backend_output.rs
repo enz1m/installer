@@ -8,6 +8,7 @@ pub(crate) struct Line {
     pub(crate) text: String,
     pub(crate) passed: bool,
     pub(crate) failure: bool,
+    pub(crate) storage_write_started: bool,
     pub(crate) cleanup_incomplete: bool,
     pub(crate) stage: Option<usize>,
 }
@@ -54,6 +55,8 @@ impl<R: AsyncRead + Unpin> Lines<R> {
                     && v["installation_completed"] == true
                     && v["status"] == "installed-cleanup-incomplete"
             });
+        let storage_write_started = !self.truncated
+            && raw.trim_end_matches(['\r', '\n']) == "ENZIMOS_INSTALL_STORAGE_STATE write-started";
         let failure = raw.starts_with("Installation failed: ")
             || raw.starts_with("Googlebook installation stopped: ");
         let stage = crate::system::stage_of(&raw);
@@ -64,6 +67,7 @@ impl<R: AsyncRead + Unpin> Lines<R> {
             text: bounded(line, truncated),
             passed,
             failure,
+            storage_write_started,
             cleanup_incomplete,
             stage,
         }
@@ -96,6 +100,28 @@ pub(crate) fn bounded(mut line: String, mut truncated: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn storage_write_signal_is_exact_and_independent_of_diagnostics() {
+        let bytes = b"Installation failed: retain and inspect before replay\n\
+ENZIMOS_INSTALL_STORAGE_STATE write-started extra\n\
+ENZIMOS_INSTALL_STORAGE_STATE write-started\r\n";
+        let mut lines = Lines::new(bytes.as_slice());
+        let ordinary = lines.next_line(&[]).await.unwrap().unwrap();
+        assert!(ordinary.failure);
+        assert!(!ordinary.storage_write_started);
+        assert!(
+            !lines
+                .next_line(&[])
+                .await
+                .unwrap()
+                .unwrap()
+                .storage_write_started
+        );
+        let marker = lines.next_line(&["write-started"]).await.unwrap().unwrap();
+        assert!(marker.storage_write_started);
+        assert!(marker.text.ends_with("[redacted]"));
+    }
+
     #[tokio::test]
     async fn oversized_output_stays_bounded_redacted_and_preserves_protocol() {
         let secret = "canary-secret";

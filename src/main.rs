@@ -49,7 +49,7 @@ pub(crate) enum Outcome {
     Idle,
     Running,
     Done,
-    Failed(String),
+    Failed(system::InstallFailure),
 }
 
 #[derive(Debug, Clone)]
@@ -885,7 +885,9 @@ impl Installer {
                 }
             },
             Message::TryAgain => {
-                if !self.power_pending && matches!(self.outcome, Outcome::Failed(_)) {
+                if !self.power_pending
+                    && matches!(&self.outcome, Outcome::Failed(failure) if !failure.restart_required)
+                {
                     self.step = Step::Review;
                     self.reached = Step::Review;
                     self.outcome = Outcome::Idle;

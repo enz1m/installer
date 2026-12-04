@@ -642,23 +642,28 @@ pub(crate) enum Progress {
     Line(String),
     Done,
     CleanupIncomplete,
-    Failed(String),
+    Failed(InstallFailure),
 }
 
-/// Whether a failure left the disk partly changed. The worker refuses to
-/// replay such an attempt in the same boot, so retrying cannot succeed until
-/// the computer restarts.
-pub(crate) fn storage_uncertain(error: &str) -> bool {
-    let error = error.to_lowercase();
-    [
-        "replay",
-        "inspect",
-        "fresh preparation",
-        "requires review",
-        "retain",
-    ]
-    .iter()
-    .any(|marker| error.contains(marker))
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct InstallFailure {
+    pub(crate) detail: String,
+    pub(crate) restart_required: bool,
+}
+
+impl From<String> for InstallFailure {
+    fn from(detail: String) -> Self {
+        Self {
+            detail,
+            restart_required: false,
+        }
+    }
+}
+
+impl From<&str> for InstallFailure {
+    fn from(detail: &str) -> Self {
+        detail.to_owned().into()
+    }
 }
 
 pub(crate) fn stage_of(line: &str) -> Option<usize> {
@@ -681,7 +686,7 @@ pub(crate) fn install(plan: Plan, demo: bool) -> impl Stream<Item = Progress> {
                         .send(Progress::Line(format!("ENZIMOS_MOK_SHA1 {DEMO_MOK_SHA1}")))
                         .await;
                 }
-                simulate(&mut out).await.map(|()| false)
+                simulate(&mut out).await.map(|()| false).map_err(Into::into)
             } else {
                 run_backend(&plan, &mut out).await
             };
@@ -754,7 +759,7 @@ fn is_root() -> bool {
 async fn run_backend(
     plan: &Plan,
     out: &mut iced::futures::channel::mpsc::Sender<Progress>,
-) -> Result<bool, String> {
+) -> Result<bool, InstallFailure> {
     use std::io::Write as _;
 
     let mut log = std::fs::OpenOptions::new()
@@ -762,13 +767,15 @@ async fn run_backend(
         .open(log_path())
         .map_err(|error| format!("Cannot open {}: {error}", log_path().display()))?;
     writeln!(log, "\n=== Installation attempt ===").map_err(log_error)?;
-    let result = run_worker(plan, out, &mut log).await;
-    if let Err(error) = &result {
-        if let Err(write_error) = writeln!(log, "{error}") {
-            return Err(format!("{error}\n{}", log_error(write_error)));
-        }
-    }
-    result
+    run_worker(plan, out, &mut log)
+        .await
+        .map_err(|mut failure| {
+            if let Err(error) = writeln!(log, "{}", failure.detail) {
+                failure.detail.push('\n');
+                failure.detail.push_str(&log_error(error));
+            }
+            failure
+        })
 }
 
 fn log_error(error: std::io::Error) -> String {
@@ -802,7 +809,7 @@ async fn run_worker(
     plan: &Plan,
     out: &mut iced::futures::channel::mpsc::Sender<Progress>,
     log: &mut std::fs::File,
-) -> Result<bool, String> {
+) -> Result<bool, InstallFailure> {
     use std::io::Write as _;
     use tokio::io::AsyncWriteExt as _;
     let secrets = [
@@ -834,6 +841,7 @@ async fn run_worker(
     let mut lines = crate::backend_output::Lines::new(stdout);
     let mut errors = crate::backend_output::Lines::new(stderr);
     let mut cleanup_incomplete = false;
+    let mut storage_write_started = false;
     let mut last = String::new();
     let mut last_error = String::new();
     let mut failure = None;
@@ -858,6 +866,7 @@ async fn run_worker(
                         write_error.get_or_insert(error);
                     }
                     passed |= line.passed;
+                    storage_write_started |= line.storage_write_started;
                     cleanup_incomplete |= line.cleanup_incomplete;
                     if let Some(stage) = line.stage { let _ = out.send(Progress::Stage(stage)).await; }
                     if !line.text.trim().is_empty() { last = line.text.clone(); let _ = out.send(Progress::Line(line.text)).await; }
@@ -891,18 +900,24 @@ async fn run_worker(
     }
     let status = match exit_status {
         Some(status) => status,
-        None => child.wait().await.map_err(|e| e.to_string())?,
+        None => child.wait().await.map_err(|error| InstallFailure {
+            detail: error.to_string(),
+            restart_required: storage_write_started,
+        })?,
     };
     if status.success() && (passed || cleanup_incomplete) {
         Ok(cleanup_incomplete)
     } else {
-        Err(if last.is_empty() {
-            input_error.map_or_else(
-                || format!("Installer exited with {status}"),
-                |error| format!("Cannot pass the answers: {error}"),
-            )
-        } else {
-            last
+        Err(InstallFailure {
+            detail: if last.is_empty() {
+                input_error.map_or_else(
+                    || format!("Installer exited with {status}"),
+                    |error| format!("Cannot pass the answers: {error}"),
+                )
+            } else {
+                last
+            },
+            restart_required: storage_write_started,
         })
     }
 }

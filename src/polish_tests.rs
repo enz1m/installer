@@ -164,3 +164,18 @@ fn retry_keeps_reviewed_answers_and_hides_secrets() {
     assert_eq!(app.plan(), reviewed);
     assert!(!app.show_log);
 }
+
+#[test]
+fn retry_is_unavailable_after_a_storage_write_started() {
+    let (mut app, _) = Installer::new(true);
+    let _ = app.begin_install();
+    let _ = app.update(Message::Progress(system::Progress::Failed(
+        system::InstallFailure {
+            detail: "operation failed".into(),
+            restart_required: true,
+        },
+    )));
+    let _ = app.update(Message::TryAgain);
+    assert_eq!(app.step, Step::Installing);
+    assert!(matches!(app.outcome, Outcome::Failed(_)));
+}
