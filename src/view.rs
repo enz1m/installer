@@ -610,21 +610,15 @@ fn review(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message>
 
 fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message> {
     let failed = matches!(app.outcome, Outcome::Failed(_));
-    let inset = 0.0;
     let progress = enz_progress_bar(app.install_fraction)
         .busy(app.outcome == Outcome::Running)
-        .tone(if failed {
-            enzui_widgets::ProgressTone::Danger
-        } else {
-            enzui_widgets::ProgressTone::Accent
-        })
         .bar_height(10.0)
         .bar_radius(5.0)
         .into_element();
     let mut page = column![].spacing(if compact { 14.0 } else { 18.0 });
     if headers {
         page = page.push(header(
-            "download",
+            if failed { "circle-alert" } else { "download" },
             installing_title(app),
             installing_subtitle(app),
         ));
@@ -667,27 +661,28 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
             .into()
         })
         .collect::<Vec<Element<'_, Message>>>();
-    let current = if failed {
-        app.tr("The installer stopped")
+    let stages = column(stages).spacing(if compact { 6.0 } else { 10.0 });
+    // A failed run keeps only the stage list: the banner below says why, and
+    // a stopped bar or percentage adds nothing.
+    page = page.push(if failed {
+        Element::from(stages)
     } else {
-        app.tr(system::STAGES[stage].0)
-    };
-    page = page.push(
         column![
             row![
-                enz_text(current).size(TextSize::Headline),
+                enz_text(app.tr(system::STAGES[stage].0)).size(TextSize::Headline),
                 Space::new().width(Length::Fill),
                 enz_text(format!("{:.0}%", app.install_fraction * 100.0)).tone(TextTone::Muted)
             ]
             .align_y(Alignment::Center),
             progress,
             Space::new().height(4.0),
-            column(stages).spacing(if compact { 6.0 } else { 10.0 }),
+            stages,
         ]
-        .spacing(12.0),
-    );
+        .spacing(12.0)
+        .into()
+    });
     if let Outcome::Failed(error) = &app.outcome {
-        let mut detail = error.clone();
+        let mut detail = failure_reason(error);
         if !app.demo && system::log_path().is_file() {
             detail.push('\n');
             detail.push_str(&app.trf(
@@ -784,9 +779,21 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
             })
     });
     page = page.push(
+        // In dark mode the output is close to the window colour; a hairline
+        // keeps its edge.
         container(column![bar, body])
             .width(Length::Fill)
-            .padding([0.0, inset - 8.0_f32.min(inset)]),
+            .padding(if app.dark { 1.0 } else { 0.0 })
+            .style(|theme| {
+                let p = enzui_widgets::theme_lookup::palette(theme);
+                if p.is_dark() {
+                    container::Style::default()
+                        .background(p.border)
+                        .border(iced::Border::default().rounded(11.0))
+                } else {
+                    container::Style::default()
+                }
+            }),
     );
     page.into()
 }
@@ -805,6 +812,20 @@ fn installing_subtitle(app: &Installer) -> &str {
     } else {
         app.tr("This takes a few minutes. You can leave the computer on its own.")
     }
+}
+
+// The worker's failure line without its "stopped" prefix, which the banner
+// title already says.
+fn failure_reason(error: &str) -> String {
+    let reason = ["Installation failed: ", "Googlebook installation stopped: "]
+        .iter()
+        .find_map(|prefix| error.strip_prefix(prefix))
+        .unwrap_or(error)
+        .trim();
+    let mut chars = reason.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }
 
 fn terminal_button<'a>(icon: &'a str, label: &'a str, message: Message) -> Element<'a, Message> {
@@ -1180,3 +1201,24 @@ fn join_network<'a>(
 }
 
 const ENZIMOS_MARK: &[u8] = include_bytes!("../assets/enzimos-mark.svg");
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn failure_reason_drops_the_worker_prefix() {
+        assert_eq!(
+            super::failure_reason("Installation failed: disk selection changed"),
+            "Disk selection changed"
+        );
+        assert_eq!(
+            super::failure_reason(
+                "Googlebook installation stopped: ENZIMOS_VERIFY_MEDIA must be yes or no"
+            ),
+            "ENZIMOS_VERIFY_MEDIA must be yes or no"
+        );
+        assert_eq!(
+            super::failure_reason("Installer exited with exit status: 1"),
+            "Installer exited with exit status: 1"
+        );
+    }
+}

@@ -165,6 +165,12 @@ fn steps(app: &Installer, room: usize) -> Element<'_, Message> {
             .enabled(!installing && step <= app.reached || now);
         row = if done {
             row.trailing(enz_icon("circle-check").size(16.0).tint_theme_accent())
+        } else if now && matches!(app.outcome, Outcome::Failed(_)) {
+            row.trailing(
+                enz_icon("circle-x")
+                    .size(16.0)
+                    .tint_theme_tone(IconTone::Danger),
+            )
         } else if now && installing && app.outcome == Outcome::Running {
             row.trailing(enzui_widgets::enz_spinner().size(16.0).into_element())
         } else if now {
@@ -208,9 +214,13 @@ fn content_sized(app: &Installer, size: iced::Size) -> Element<'_, Message> {
     let (title, blurb) = page_heading(app);
     let heading = column![
         row![
-            enz_icon(app.step.icon())
-                .size(28.0)
-                .tint_resolved(|theme| enzui_widgets::theme_lookup::palette(theme).text),
+            enz_icon(if matches!(app.outcome, Outcome::Failed(_)) {
+                "circle-alert"
+            } else {
+                app.step.icon()
+            })
+            .size(28.0)
+            .tint_resolved(|theme| enzui_widgets::theme_lookup::palette(theme).text),
             enz_text(title).size(TextSize::Title1)
         ]
         .spacing(12.0)
