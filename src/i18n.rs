@@ -435,4 +435,29 @@ mod tests {
         assert!(warning.contains("not securely erased"), "{warning}");
         assert!(!warning.contains("permanently deleted"), "{warning}");
     }
+
+    #[test]
+    fn german_catalog_uses_consistent_formal_address() {
+        let german = for_locale("de_DE.UTF-8");
+        assert_eq!(
+            german.text("app-connect-installation-disk"),
+            "Schließen Sie ein Installationslaufwerk an und aktualisieren Sie die Liste."
+        );
+        let raw = include_str!("../assets/locales/de.ftl");
+        for line in raw.lines() {
+            let Some((_, value)) = line.split_once('=') else {
+                continue;
+            };
+            for word in value.split(|c: char| !c.is_alphabetic()) {
+                let lower = word.to_lowercase();
+                assert!(
+                    !matches!(
+                        lower.as_str(),
+                        "du" | "dich" | "dir" | "dein" | "deine" | "deinem" | "deinen" | "deiner" | "deines"
+                    ),
+                    "informal German address found in installer de.ftl: {line}"
+                );
+            }
+        }
+    }
 }
