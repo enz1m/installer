@@ -133,7 +133,7 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Account", "app-account-7e1b0d"),
     ("Administrator · {0}", "app-administrator-0-9f1f28"),
     ("After installation", "app-after-installation-fd92ff"),
-    ("All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.", "app-all-systems-partitions-and-files-on-will-be-removed-other-disks--f04089"),
+    ("All systems, partitions and files on {} ({}) will be removed. The disk is reformatted, not securely erased. Systems on other disks may depend on boot files here.", "app-all-systems-partitions-and-files-on-will-be-removed-other-disks--f04089"),
     ("Back", "app-back-76900f"),
     ("Before you begin", "app-before-you-begin-d5bfdd"),
     ("Cancel", "app-cancel-19766e"),
@@ -304,7 +304,7 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Weak", "app-weak-8d6cea"),
     ("Welcome", "app-welcome-0e2226"),
     ("Welcome to enzimOS", "app-welcome-to-enzimos-5e2c9c"),
-    ("When you continue, everything on this disk is permanently deleted and enzimOS is installed.", "app-when-you-continue-everything-on-this-disk-is-permanently-deleted-fe7690"),
+    ("When you continue, this disk is reformatted and enzimOS is installed. The disk isn't securely erased.", "app-when-you-continue-everything-on-this-disk-is-permanently-deleted-fe7690"),
     ("Where to install", "app-where-to-install-710728"),
     ("Wi-Fi", "app-wi-fi-337253"),
     ("Wi-Fi password", "app-wi-fi-password-0ea8c0"),
@@ -426,5 +426,13 @@ mod tests {
                 assert!(!message.value.is_empty(), "{key}");
             }
         }
+        let english = for_locale("en_US.UTF-8");
+        let warning = format(
+            &english,
+            "All systems, partitions and files on {} ({}) will be removed. The disk is reformatted, not securely erased. Systems on other disks may depend on boot files here.",
+            &[("arg0", &"Disk"), ("arg1", &"/dev/vda")],
+        );
+        assert!(warning.contains("not securely erased"), "{warning}");
+        assert!(!warning.contains("permanently deleted"), "{warning}");
     }
 }

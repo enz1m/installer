@@ -327,7 +327,7 @@ pub(super) fn disk(app: &Installer) -> Element<'_, Message> {
                 app.tr("This disk will be erased").to_owned(),
                 crate::i18n::format(
                     &app.localizer,
-                    "All systems, partitions and files on {} ({}) will be removed. Systems on other disks may depend on boot files here.",
+                    "All systems, partitions and files on {} ({}) will be removed. The disk is reformatted, not securely erased. Systems on other disks may depend on boot files here.",
                     &[("arg0", &app.disk_title(d)), ("arg1", &d.path)],
                 ),
                 true,
