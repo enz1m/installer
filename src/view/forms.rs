@@ -481,6 +481,7 @@ pub(super) fn account(app: &Installer) -> Element<'_, Message> {
         |v| Message::Edit(Field::User, v),
     )
     .id(iced::advanced::widget::Id::new("installer-user"))
+    .select_all_on_focus(!app.user_edited)
     .on_submit(Message::Next)
     .description(app.trf(
         "Your home folder is /home/{0}",
@@ -497,6 +498,7 @@ pub(super) fn account(app: &Installer) -> Element<'_, Message> {
         |v| Message::Edit(Field::Host, v),
     )
     .id(iced::advanced::widget::Id::new("installer-host"))
+    .select_all_on_focus(!app.host_edited)
     .on_submit(Message::Next)
     .description(app.tr("How this computer appears on your network"));
     let about = column![
