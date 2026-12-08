@@ -1069,15 +1069,25 @@ async fn run_worker(
 
 pub(crate) async fn power(restart: bool) -> Result<(), String> {
     let action = if restart { "reboot" } else { "poweroff" };
+    const LIVE_POWER: &str = "/usr/lib/enzimos-installer/ui-power.sh";
+    let helper = std::path::Path::new(LIVE_POWER).is_file();
+    let executable = if helper {
+        LIVE_POWER
+    } else {
+        "/usr/bin/systemctl"
+    };
     let mut command = if is_root() {
-        tokio::process::Command::new("/usr/bin/systemctl")
+        tokio::process::Command::new(executable)
     } else {
         let mut sudo = tokio::process::Command::new("/usr/bin/sudo");
-        sudo.args(["-n", "--", "/usr/bin/systemctl"]);
+        sudo.args(["-n", "--", executable]);
         sudo
     };
+    if !helper {
+        command.args(["--no-block", "--no-wall"]);
+    }
     let output = command
-        .args(["--no-block", "--no-wall", action])
+        .arg(action)
         .output()
         .await
         .map_err(|error| format!("{action}: {error}"))?;
