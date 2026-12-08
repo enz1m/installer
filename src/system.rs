@@ -1077,7 +1077,7 @@ pub(crate) async fn power(restart: bool) -> Result<(), String> {
         sudo
     };
     let output = command
-        .args(["--no-block", action])
+        .args(["--no-block", "--no-wall", action])
         .output()
         .await
         .map_err(|error| format!("{action}: {error}"))?;
