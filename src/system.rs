@@ -623,6 +623,7 @@ pub(crate) fn new_recovery_key() -> std::io::Result<Secret> {
 
 // Stage markers come from the installer and the package worker's journal.
 pub(crate) const STAGES: &[(&str, &str)] = &[
+    ("Checking the installer media", "checking the installation medium"),
     ("Preparing the disk", "creating the enzimOS layout"),
     (
         "Installing the system",
@@ -634,7 +635,106 @@ pub(crate) const STAGES: &[(&str, &str)] = &[
 ];
 
 /// Expected seconds per visible stage: paces the progress bar within a stage.
-pub(crate) const STAGE_SECONDS: [f32; 5] = [30.0, 120.0, 70.0, 60.0, 60.0];
+pub(crate) const STAGE_SECONDS: [f32; 6] = [30.0, 30.0, 120.0, 70.0, 60.0, 60.0];
+
+/// The first stage only checks the medium when the user asked for the check;
+/// otherwise it is the short admission before the disk is touched.
+pub(crate) fn stage_label(stage: usize, check_media: bool) -> &'static str {
+    match stage {
+        0 if !check_media => "Getting ready",
+        _ => STAGES[stage.min(STAGES.len() - 1)].0,
+    }
+}
+
+/// What the installer is doing within a stage, read from the worker's detail lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Activity {
+    MediaFiles { done: u64, total: u64 },
+    Signatures { done: u64, total: u64 },
+    AppSources,
+    Apps { count: u64, enzimos: bool },
+    CheckingApps,
+    AppGraphics,
+    Store,
+    DefaultApps,
+    /// Megabytes the running app transaction has written so far.
+    Written(u64),
+}
+
+impl Activity {
+    /// Completed share of the stage, when the activity carries real counts.
+    pub(crate) fn fraction(self) -> Option<f32> {
+        let share = |done: u64, total: u64| (done.min(total) as f32) / (total.max(1) as f32);
+        match self {
+            // File digests take most of the check; signatures follow.
+            Self::MediaFiles { done, total } => Some(0.8 * share(done, total)),
+            Self::Signatures { done, total } => Some(0.8 + 0.2 * share(done, total)),
+            _ => None,
+        }
+    }
+}
+
+fn counted(text: &str, prefix: &str, suffix: &str) -> Option<(u64, u64)> {
+    let (done, total) = text
+        .strip_prefix(prefix)?
+        .strip_suffix(suffix)?
+        .split_once('/')?;
+    let (done, total) = (done.parse().ok()?, total.parse().ok()?);
+    (done <= total).then_some((done, total))
+}
+
+pub(crate) fn activity_of(line: &str) -> Option<Activity> {
+    let text = line.trim();
+    let text = text.strip_prefix("==> ").unwrap_or(text);
+    if let Some((done, total)) = counted(text, "checked ", " files on the medium") {
+        return Some(Activity::MediaFiles { done, total });
+    }
+    if let Some((done, total)) = counted(text, "verified ", " packages") {
+        return Some(Activity::Signatures { done, total });
+    }
+    if let Some(total) = text
+        .strip_prefix("verifying ")
+        .and_then(|rest| rest.strip_suffix(" package signatures"))
+        .and_then(|n| n.parse().ok())
+    {
+        return Some(Activity::Signatures { done: 0, total });
+    }
+    if let Some(count) = text
+        .strip_prefix("installing ")
+        .and_then(|rest| rest.strip_suffix(" apps from Flathub"))
+        .and_then(|n| n.parse().ok())
+    {
+        return Some(Activity::Apps {
+            count,
+            enzimos: false,
+        });
+    }
+    if let Some(count) = text
+        .strip_prefix("installing ")
+        .and_then(|rest| rest.strip_suffix(" enzimOS apps"))
+        .and_then(|n| n.parse().ok())
+    {
+        return Some(Activity::Apps {
+            count,
+            enzimos: true,
+        });
+    }
+    if let Some(megabytes) = text
+        .strip_prefix("still installing: ")
+        .and_then(|rest| rest.split_once(" MB written"))
+        .and_then(|(n, _)| n.parse().ok())
+    {
+        return Some(Activity::Written(megabytes));
+    }
+    match text {
+        "adding the app sources" => Some(Activity::AppSources),
+        "checking the installed apps" => Some(Activity::CheckingApps),
+        "adding graphics support for apps" => Some(Activity::AppGraphics),
+        "setting up the Store" => Some(Activity::Store),
+        "setting default apps" => Some(Activity::DefaultApps),
+        _ => None,
+    }
+}
 
 #[derive(Debug, Clone)]
 pub(crate) enum Progress {
@@ -686,7 +786,7 @@ pub(crate) fn install(plan: Plan, demo: bool) -> impl Stream<Item = Progress> {
                         .send(Progress::Line(format!("ENZIMOS_MOK_SHA1 {DEMO_MOK_SHA1}")))
                         .await;
                 }
-                simulate(&mut out).await.map(|()| false).map_err(Into::into)
+                simulate(&mut out, !plan.skip_media_check).await.map(|()| false).map_err(Into::into)
             } else {
                 run_backend(&plan, &mut out).await
             };
@@ -701,7 +801,32 @@ pub(crate) fn install(plan: Plan, demo: bool) -> impl Stream<Item = Progress> {
     )
 }
 
-async fn simulate(out: &mut iced::futures::channel::mpsc::Sender<Progress>) -> Result<(), String> {
+async fn simulate(
+    out: &mut iced::futures::channel::mpsc::Sender<Progress>,
+    check_media: bool,
+) -> Result<(), String> {
+    if check_media {
+        let _ = out
+            .send(Progress::Line("==> checking the installation medium".into()))
+            .await;
+        for done in (100..=2000).step_by(100) {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            let _ = out
+                .send(Progress::Line(format!(
+                    "    checked {done}/2000 files on the medium"
+                )))
+                .await;
+        }
+        let _ = out
+            .send(Progress::Line("==> verifying 455 package signatures".into()))
+            .await;
+        for done in (50..=450).step_by(50) {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            let _ = out
+                .send(Progress::Line(format!("    verified {done}/455 packages")))
+                .await;
+        }
+    }
     let detail: &[&[&str]] = &[
         &[
             "wipefs: all signatures removed",
@@ -730,7 +855,14 @@ async fn simulate(out: &mut iced::futures::channel::mpsc::Sender<Progress>) -> R
             "rEFInd (UEFI) and Limine (BIOS)",
         ],
         &["greetd with the enzUI greeter", "enzUI shell on Hyprland"],
-        &["Flathub: installing default apps offline"],
+        &[
+            "    adding the app sources",
+            "    installing 14 apps from Flathub",
+            "    still installing: 412 MB written after 15 s",
+            "    still installing: 893 MB written after 30 s",
+            "    checking the installed apps",
+            "    setting default apps",
+        ],
         &[
             "scheduling the recovery image for the first boot",
             "syncing disks",
@@ -738,7 +870,7 @@ async fn simulate(out: &mut iced::futures::channel::mpsc::Sender<Progress>) -> R
     ];
     for (index, lines) in detail.iter().enumerate() {
         let _ = out
-            .send(Progress::Stage([0, 1, 1, 2, 2, 2, 2, 2, 3, 4][index]))
+            .send(Progress::Stage([1, 2, 2, 3, 3, 3, 3, 3, 4, 5][index]))
             .await;
         for line in *lines {
             tokio::time::sleep(Duration::from_millis(1400)).await;
@@ -881,6 +1013,7 @@ async fn run_worker(
                     if line.failure {
                         failure = Some(line.text.clone());
                     }
+                    if let Some(stage) = line.stage { let _ = out.send(Progress::Stage(stage)).await; }
                     if !line.text.trim().is_empty() {
                         last_error = line.text.clone();
                         let _ = out.send(Progress::Line(line.text)).await;

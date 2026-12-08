@@ -608,6 +608,41 @@ fn review(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message>
     .into()
 }
 
+fn activity_text(app: &Installer) -> Option<String> {
+    use system::Activity;
+    let count = |n: u64| crate::i18n::decimal(&n.to_string());
+    let text = match app.activity? {
+        Activity::MediaFiles { done, total } => {
+            app.trf("Checked {0} of {1} files", &[&count(done), &count(total)])
+        }
+        Activity::Signatures { done, total } => app.trf(
+            "Checked {0} of {1} package signatures",
+            &[&count(done), &count(total)],
+        ),
+        Activity::AppSources => app.tr("Adding app sources").to_owned(),
+        Activity::Apps {
+            count: n,
+            enzimos: false,
+        } => app.trf("Installing {0} apps from Flathub", &[&count(n)]),
+        Activity::Apps {
+            count: n,
+            enzimos: true,
+        } => app.trf("Installing {0} enzimOS apps", &[&count(n)]),
+        Activity::CheckingApps => app.tr("Checking the installed apps").to_owned(),
+        Activity::AppGraphics => app.tr("Adding graphics support for apps").to_owned(),
+        Activity::Store => app.tr("Setting up the Store").to_owned(),
+        Activity::DefaultApps => app.tr("Setting default apps").to_owned(),
+        Activity::Written(_) => return None,
+    };
+    Some(match app.written_mb {
+        Some(megabytes) => app.trf(
+            "{0} · {1} MB written",
+            &[&text, &count(megabytes)],
+        ),
+        None => text,
+    })
+}
+
 fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message> {
     let failed = matches!(app.outcome, Outcome::Failed(_));
     let progress = enz_progress_bar(app.install_fraction)
@@ -627,7 +662,8 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
     let stages = system::STAGES
         .iter()
         .enumerate()
-        .map(|(i, (label, _))| {
+        .map(|(i, _)| {
+            let label = system::stage_label(i, app.check_media);
             let marker: Element<'_, Message> = if i < stage {
                 enz_icon("circle-check")
                     .size(18.0)
@@ -669,12 +705,15 @@ fn installing(app: &Installer, compact: bool, headers: bool) -> Element<'_, Mess
     } else {
         column![
             row![
-                enz_text(app.tr(system::STAGES[stage].0)).size(TextSize::Headline),
+                enz_text(app.tr(system::stage_label(stage, app.check_media)))
+                    .size(TextSize::Headline),
                 Space::new().width(Length::Fill),
                 enz_text(format!("{:.0}%", app.install_fraction * 100.0)).tone(TextTone::Muted)
             ]
             .align_y(Alignment::Center),
             progress,
+            // A blank line keeps the stage list still while the activity appears.
+            enz_text(activity_text(app).unwrap_or_else(|| " ".into())).tone(TextTone::Muted),
             Space::new().height(4.0),
             stages,
         ]

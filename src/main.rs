@@ -212,6 +212,9 @@ pub(crate) struct Installer {
     pub(crate) revealed: Vec<&'static str>,
 
     pub(crate) stage: usize,
+    /// The current operation within the stage, and what its app transaction has written.
+    pub(crate) activity: Option<system::Activity>,
+    pub(crate) written_mb: Option<u64>,
     pub(crate) lines: Vec<String>,
     pub(crate) outcome: Outcome,
     pub(crate) show_log: bool,
@@ -352,6 +355,8 @@ impl Installer {
                 confirm: Secret::default(),
                 revealed: Vec::new(),
                 stage: 0,
+                activity: None,
+                written_mb: None,
                 lines: Vec::new(),
                 outcome: Outcome::Idle,
                 show_log: false,
@@ -885,9 +890,23 @@ impl Installer {
                     if stage > self.stage {
                         self.stage = stage;
                         self.stage_started = std::time::Instant::now();
+                        self.activity = None;
+                        self.written_mb = None;
                     }
                 }
-                system::Progress::Line(line) => return self.push_line(line),
+                system::Progress::Line(line) => {
+                    match system::activity_of(&line) {
+                        Some(system::Activity::Written(megabytes)) => {
+                            self.written_mb = Some(megabytes);
+                        }
+                        Some(activity) => {
+                            self.activity = Some(activity);
+                            self.written_mb = None;
+                        }
+                        None => {}
+                    }
+                    return self.push_line(line);
+                }
                 system::Progress::Done => self.finish_install(false),
                 system::Progress::CleanupIncomplete => self.finish_install(true),
                 system::Progress::Failed(error) => {
@@ -1032,9 +1051,14 @@ impl Installer {
                     let stage = self.stage.min(system::STAGES.len() - 1);
                     let before: f32 = weights[..stage].iter().sum();
                     let total: f32 = weights.iter().sum();
-                    let within = (1.0
-                        - (-self.stage_started.elapsed().as_secs_f32() / weights[stage]).exp())
-                    .min(0.95);
+                    let within = self
+                        .activity
+                        .and_then(system::Activity::fraction)
+                        .unwrap_or_else(|| {
+                            1.0 - (-self.stage_started.elapsed().as_secs_f32() / weights[stage])
+                                .exp()
+                        })
+                        .min(0.95);
                     self.install_fraction = self
                         .install_fraction
                         .max((before + within * weights[stage]) / total)

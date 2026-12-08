@@ -97,6 +97,8 @@ impl Installer {
         self.outcome = Outcome::Running;
         self.stage = 0;
         self.stage_started = std::time::Instant::now();
+        self.activity = None;
+        self.written_mb = None;
         self.install_fraction = 0.0;
         self.lines.clear();
         self.full_log.clear();

@@ -179,3 +179,58 @@ fn retry_is_unavailable_after_a_storage_write_started() {
     assert_eq!(app.step, Step::Installing);
     assert!(matches!(app.outcome, Outcome::Failed(_)));
 }
+
+#[test]
+fn worker_detail_lines_name_the_current_operation() {
+    use system::{Activity, activity_of};
+    assert_eq!(
+        activity_of("    checked 41000/53548 files on the medium"),
+        Some(Activity::MediaFiles {
+            done: 41000,
+            total: 53548
+        })
+    );
+    assert_eq!(
+        activity_of("==> verifying 455 package signatures"),
+        Some(Activity::Signatures { done: 0, total: 455 })
+    );
+    assert_eq!(
+        activity_of("    installing 14 apps from Flathub"),
+        Some(Activity::Apps {
+            count: 14,
+            enzimos: false
+        })
+    );
+    assert_eq!(
+        activity_of("    still installing: 893 MB written after 30 s"),
+        Some(Activity::Written(893))
+    );
+    assert_eq!(activity_of("    checked 9/3 files on the medium"), None);
+    assert_eq!(activity_of("installing linux"), None);
+    assert_eq!(system::stage_of("==> checking the installation medium"), Some(0));
+    assert_eq!(system::stage_of("==> installing apps"), Some(4));
+
+    let (mut app, _) = Installer::new(true);
+    let _ = app.begin_install();
+    assert_eq!(system::stage_label(app.stage, true), "Checking the installer media");
+    assert_eq!(system::stage_label(app.stage, false), "Getting ready");
+    let _ = app.update(Message::Progress(system::Progress::Line(
+        "    checked 1000/2000 files on the medium".into(),
+    )));
+    let _ = app.update(Message::LoadingTick);
+    assert!((app.install_fraction - 0.4 * 30.0 / 370.0).abs() < 0.001);
+    let _ = app.update(Message::Progress(system::Progress::Stage(4)));
+    assert_eq!(app.activity, None);
+    let _ = app.update(Message::Progress(system::Progress::Line(
+        "    installing 14 apps from Flathub".into(),
+    )));
+    let _ = app.update(Message::Progress(system::Progress::Line(
+        "    still installing: 412 MB written after 15 s".into(),
+    )));
+    assert_eq!(app.written_mb, Some(412));
+    let _ = app.update(Message::Progress(system::Progress::Line(
+        "    checking the installed apps".into(),
+    )));
+    assert_eq!(app.activity, Some(Activity::CheckingApps));
+    assert_eq!(app.written_mb, None);
+}
