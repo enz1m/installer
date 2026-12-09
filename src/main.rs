@@ -413,6 +413,12 @@ impl Installer {
         }
     }
 
+    /// Formats a message whose single argument is a count, so the catalog can
+    /// choose its plural form.
+    pub(crate) fn trn(&self, key: &'static str, count: u64) -> String {
+        i18n::format(&self.localizer, key, &[("arg0", &count)])
+    }
+
     pub(crate) fn disk_title(&self, disk: &system::Disk) -> String {
         match disk.model() {
             Some(model) => model.to_owned(),

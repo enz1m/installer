@@ -449,6 +449,22 @@ mod tests {
     }
 
     #[test]
+    fn app_counts_choose_the_plural_form() {
+        let count = |locale: &str, n: u64| {
+            format(
+                &for_locale(locale),
+                "Installing {0} enzimOS apps",
+                &[("arg0", &n)],
+            )
+            .replace(['\u{2068}', '\u{2069}'], "")
+        };
+        assert_eq!(count("en_US.UTF-8", 1), "Installing 1 enzimOS app");
+        assert_eq!(count("en_US.UTF-8", 3), "Installing 3 enzimOS apps");
+        assert_eq!(count("de_DE.UTF-8", 1), "1 enzimOS-App wird installiert");
+        assert_eq!(count("sv_SE.UTF-8", 2), "Installerar 2 enzimOS-appar");
+    }
+
+    #[test]
     fn german_catalog_uses_consistent_formal_address() {
         let german = for_locale("de_DE.UTF-8");
         assert_eq!(

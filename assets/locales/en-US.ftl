@@ -280,8 +280,16 @@ app-getting-ready = Getting ready
 app-checked-media-files = Checked { $arg0 } of { $arg1 } files
 app-checked-package-signatures = Checked { $arg0 } of { $arg1 } package signatures
 app-adding-app-sources = Adding app sources
-app-installing-flathub-apps = Installing { $arg0 } apps from Flathub
-app-installing-enzimos-apps = Installing { $arg0 } enzimOS apps
+app-installing-flathub-apps =
+    { $arg0 ->
+        [one] Installing { $arg0 } app from Flathub
+       *[other] Installing { $arg0 } apps from Flathub
+    }
+app-installing-enzimos-apps =
+    { $arg0 ->
+        [one] Installing { $arg0 } enzimOS app
+       *[other] Installing { $arg0 } enzimOS apps
+    }
 app-checking-installed-apps = Checking the installed apps
 app-adding-app-graphics = Adding graphics support for apps
 app-setting-up-store = Setting up the Store

@@ -623,11 +623,11 @@ pub(crate) fn activity_text(app: &Installer) -> Option<String> {
         Activity::Apps {
             count: n,
             enzimos: false,
-        } => app.trf("Installing {0} apps from Flathub", &[&count(n)]),
+        } => app.trn("Installing {0} apps from Flathub", n),
         Activity::Apps {
             count: n,
             enzimos: true,
-        } => app.trf("Installing {0} enzimOS apps", &[&count(n)]),
+        } => app.trn("Installing {0} enzimOS apps", n),
         Activity::CheckingApps => app.tr("Checking the installed apps").to_owned(),
         Activity::AppGraphics => app.tr("Adding graphics support for apps").to_owned(),
         Activity::Store => app.tr("Setting up the Store").to_owned(),
