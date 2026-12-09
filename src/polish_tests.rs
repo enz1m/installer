@@ -228,6 +228,20 @@ fn worker_detail_lines_name_the_current_operation() {
         "    still installing: 412 MB written after 15 s".into(),
     )));
     assert_eq!(app.written_mb, Some(412));
+    let shown = |app: &Installer| {
+        view::activity_text(app).map(|text| text.replace(['\u{2068}', '\u{2069}'], ""))
+    };
+    assert_eq!(
+        shown(&app).as_deref(),
+        Some("Installing 14 apps from Flathub · 412 MB written")
+    );
+    let _ = app.update(Message::Progress(system::Progress::Line(
+        "    still installing: 2932 MB written after 90 s".into(),
+    )));
+    assert_eq!(
+        shown(&app).as_deref(),
+        Some("Installing 14 apps from Flathub · 2.9 GB written")
+    );
     let _ = app.update(Message::Progress(system::Progress::Line(
         "    checking the installed apps".into(),
     )));

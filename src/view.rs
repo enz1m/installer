@@ -608,7 +608,7 @@ fn review(app: &Installer, compact: bool, headers: bool) -> Element<'_, Message>
     .into()
 }
 
-fn activity_text(app: &Installer) -> Option<String> {
+pub(crate) fn activity_text(app: &Installer) -> Option<String> {
     use system::Activity;
     let count = |n: u64| crate::i18n::decimal(&n.to_string());
     let text = match app.activity? {
@@ -635,9 +635,13 @@ fn activity_text(app: &Installer) -> Option<String> {
         Activity::Written(_) => return None,
     };
     Some(match app.written_mb {
+        // Sized like the disks elsewhere in the installer: "822 MB", "2.9 GB".
         Some(megabytes) => app.trf(
-            "{0} · {1} MB written",
-            &[&text, &count(megabytes)],
+            "{0} · {1} written",
+            &[
+                &text,
+                &system::human_size(megabytes.saturating_mul(1_000_000)),
+            ],
         ),
         None => text,
     })

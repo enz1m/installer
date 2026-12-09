@@ -286,4 +286,4 @@ app-checking-installed-apps = Checking the installed apps
 app-adding-app-graphics = Adding graphics support for apps
 app-setting-up-store = Setting up the Store
 app-setting-default-apps = Setting default apps
-app-activity-written = { $arg0 } · { $arg1 } MB written
+app-activity-written = { $arg0 } · { $arg1 } written

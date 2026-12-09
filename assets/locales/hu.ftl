@@ -282,4 +282,4 @@ app-checking-installed-apps = A telepített alkalmazások ellenőrzése
 app-adding-app-graphics = Grafikus támogatás hozzáadása az alkalmazásokhoz
 app-setting-up-store = A Store beállítása
 app-setting-default-apps = Alapértelmezett alkalmazások beállítása
-app-activity-written = { $arg0 } · { $arg1 } MB kiírva
+app-activity-written = { $arg0 } · { $arg1 } kiírva

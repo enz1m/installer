@@ -282,4 +282,4 @@ app-checking-installed-apps = Verifica delle app installate
 app-adding-app-graphics = Aggiunta del supporto grafico per le app
 app-setting-up-store = Configurazione dello Store
 app-setting-default-apps = Impostazione delle app predefinite
-app-activity-written = { $arg0 } · { $arg1 } MB scritti
+app-activity-written = { $arg0 } · { $arg1 } scritti

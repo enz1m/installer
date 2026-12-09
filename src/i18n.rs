@@ -242,7 +242,7 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Adding graphics support for apps", "app-adding-app-graphics"),
     ("Setting up the Store", "app-setting-up-store"),
     ("Setting default apps", "app-setting-default-apps"),
-    ("{0} · {1} MB written", "app-activity-written"),
+    ("{0} · {1} written", "app-activity-written"),
     ("Preview mode", "app-preview-mode-481bc9"),
     ("Preview · no disks are changed", "app-preview-no-disks-are-changed-567a9b"),
     ("Private by default", "app-private-by-default-f52e06"),
