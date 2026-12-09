@@ -274,6 +274,7 @@ app-time-zone-region-pacific = Stilla havet
 app-checking-installer-media = Kontrollerar installationsmediet
 app-getting-ready = Förbereder
 app-checked-media-files = { $arg0 } av { $arg1 } filer kontrollerade
+app-checked-media-bytes = { $arg0 } av { $arg1 } kontrollerade
 app-checked-package-signatures = { $arg0 } av { $arg1 } paketsignaturer kontrollerade
 app-adding-app-sources = Lägger till appkällor
 app-installing-flathub-apps =

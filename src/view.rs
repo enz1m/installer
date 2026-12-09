@@ -612,6 +612,10 @@ pub(crate) fn activity_text(app: &Installer) -> Option<String> {
     use system::Activity;
     let count = |n: u64| crate::i18n::decimal(&n.to_string());
     let text = match app.activity? {
+        Activity::MediaBytes { done, total } => app.trf(
+            "Checked {0} of {1}",
+            &[&system::human_size(done), &system::human_size(total)],
+        ),
         Activity::MediaFiles { done, total } => {
             app.trf("Checked {0} of {1} files", &[&count(done), &count(total)])
         }

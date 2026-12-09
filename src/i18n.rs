@@ -234,6 +234,7 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Checking the installer media", "app-checking-installer-media"),
     ("Getting ready", "app-getting-ready"),
     ("Checked {0} of {1} files", "app-checked-media-files"),
+    ("Checked {0} of {1}", "app-checked-media-bytes"),
     ("Checked {0} of {1} package signatures", "app-checked-package-signatures"),
     ("Adding app sources", "app-adding-app-sources"),
     ("Installing {0} apps from Flathub", "app-installing-flathub-apps"),

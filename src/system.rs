@@ -650,6 +650,8 @@ pub(crate) fn stage_label(stage: usize, check_media: bool) -> &'static str {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Activity {
     MediaFiles { done: u64, total: u64 },
+    /// Bytes of the medium read so far, which keeps moving through large files.
+    MediaBytes { done: u64, total: u64 },
     Signatures { done: u64, total: u64 },
     AppSources,
     Apps { count: u64, enzimos: bool },
@@ -667,7 +669,9 @@ impl Activity {
         let share = |done: u64, total: u64| (done.min(total) as f32) / (total.max(1) as f32);
         match self {
             // File digests take most of the check; signatures follow.
-            Self::MediaFiles { done, total } => Some(0.8 * share(done, total)),
+            Self::MediaFiles { done, total } | Self::MediaBytes { done, total } => {
+                Some(0.8 * share(done, total))
+            }
             Self::Signatures { done, total } => Some(0.8 + 0.2 * share(done, total)),
             _ => None,
         }
@@ -686,6 +690,13 @@ fn counted(text: &str, prefix: &str, suffix: &str) -> Option<(u64, u64)> {
 pub(crate) fn activity_of(line: &str) -> Option<Activity> {
     let text = line.trim();
     let text = text.strip_prefix("==> ").unwrap_or(text);
+    if let Some((done, total)) = text
+        .strip_prefix("checked ")
+        .and_then(|rest| rest.split_once(" files, "))
+        .and_then(|(_, bytes)| counted(bytes, "", " bytes on the medium"))
+    {
+        return Some(Activity::MediaBytes { done, total });
+    }
     if let Some((done, total)) = counted(text, "checked ", " files on the medium") {
         return Some(Activity::MediaFiles { done, total });
     }
@@ -809,11 +820,12 @@ async fn simulate(
         let _ = out
             .send(Progress::Line("==> checking the installation medium".into()))
             .await;
-        for done in (100..=2000).step_by(100) {
+        for done in (100..=2000_u64).step_by(100) {
             tokio::time::sleep(Duration::from_millis(150)).await;
+            let bytes = done * 1_450_000;
             let _ = out
                 .send(Progress::Line(format!(
-                    "    checked {done}/2000 files on the medium"
+                    "    checked {done}/2000 files, {bytes}/2900000000 bytes on the medium"
                 )))
                 .await;
         }

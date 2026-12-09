@@ -274,6 +274,7 @@ app-time-zone-region-pacific = Csendes-óceán
 app-checking-installer-media = A telepítőadathordozó ellenőrzése
 app-getting-ready = Előkészítés
 app-checked-media-files = { $arg0 } / { $arg1 } fájl ellenőrizve
+app-checked-media-bytes = { $arg0 } / { $arg1 } ellenőrizve
 app-checked-package-signatures = { $arg0 } / { $arg1 } csomagaláírás ellenőrizve
 app-adding-app-sources = Alkalmazásforrások hozzáadása
 app-installing-flathub-apps = { $arg0 } alkalmazás telepítése a Flathubról

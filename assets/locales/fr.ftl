@@ -274,6 +274,7 @@ app-time-zone-region-pacific = Pacifique
 app-checking-installer-media = Vérification du support d’installation
 app-getting-ready = Préparation
 app-checked-media-files = { $arg0 } fichiers vérifiés sur { $arg1 }
+app-checked-media-bytes = { $arg0 } vérifiés sur { $arg1 }
 app-checked-package-signatures = { $arg0 } signatures de paquets vérifiées sur { $arg1 }
 app-adding-app-sources = Ajout des sources d’applications
 app-installing-flathub-apps =

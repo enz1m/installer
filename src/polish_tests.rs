@@ -206,6 +206,17 @@ fn worker_detail_lines_name_the_current_operation() {
         Some(Activity::Written(893))
     );
     assert_eq!(activity_of("    checked 9/3 files on the medium"), None);
+    assert_eq!(
+        activity_of("    checked 53500/53548 files, 1200000000/2900000000 bytes on the medium"),
+        Some(Activity::MediaBytes {
+            done: 1_200_000_000,
+            total: 2_900_000_000
+        })
+    );
+    assert_eq!(
+        activity_of("    checked 5/9 files, 9/3 bytes on the medium"),
+        None
+    );
     assert_eq!(activity_of("installing linux"), None);
     assert_eq!(system::stage_of("==> checking the installation medium"), Some(0));
     assert_eq!(system::stage_of("==> installing apps"), Some(4));

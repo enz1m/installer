@@ -274,6 +274,7 @@ app-time-zone-region-pacific = Stille Oceaan
 app-checking-installer-media = Installatiemedium controleren
 app-getting-ready = Voorbereiden
 app-checked-media-files = { $arg0 } van { $arg1 } bestanden gecontroleerd
+app-checked-media-bytes = { $arg0 } van { $arg1 } gecontroleerd
 app-checked-package-signatures = { $arg0 } van { $arg1 } pakkethandtekeningen gecontroleerd
 app-adding-app-sources = App-bronnen toevoegen
 app-installing-flathub-apps =
