@@ -22,6 +22,8 @@ pub(crate) struct State {
     pub(crate) devices: Vec<Device>,
     pub(crate) wifi: Vec<AccessPoint>,
     pub(crate) radio: bool,
+    /// A Broadcom Wi-Fi chip whose driver is downloaded after setup.
+    pub(crate) wifi_driver_after_setup: bool,
 }
 impl State {
     pub(crate) fn connected(&self) -> bool {
@@ -40,6 +42,7 @@ fn parse(v: Value) -> Result<State, String> {
     }
     Ok(State {
         radio: v["radio"].as_bool().unwrap_or(false),
+        wifi_driver_after_setup: v["wifi_driver_after_setup"].as_bool().unwrap_or(false),
         devices: v["devices"]
             .as_array()
             .unwrap()

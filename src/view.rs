@@ -1107,6 +1107,18 @@ fn network(app: &Installer) -> Element<'_, Message> {
             body = body.push(enz_preferences_group(wired.into_element()).into_element());
         }
     }
+    if app.network.wifi_driver_after_setup && !app.network.connected() {
+        body = body.push(
+            enz_preferences_group(
+                enz_preferences_row(app.tr("Wi-Fi works after setup"))
+                    .icon("wifi-off")
+                    .subtitle(app.tr("This computer's Wi-Fi needs a driver that is downloaded after setup. For now, connect an Ethernet cable or share your phone's internet over USB."))
+                    .subtitle_wrap(true)
+                    .into_element(),
+            )
+            .into_element(),
+        );
+    }
     if app.network.devices.iter().any(|d| d.kind == "wifi") {
         body = body.push(
             enz_preferences_row(app.tr("Wi-Fi"))

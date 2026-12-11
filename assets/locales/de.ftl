@@ -292,3 +292,5 @@ app-adding-app-graphics = Grafikunterstützung für Apps wird hinzugefügt
 app-setting-up-store = Store wird eingerichtet
 app-setting-default-apps = Standard-Apps werden festgelegt
 app-activity-written = { $arg0 } · { $arg1 } geschrieben
+app-wifi-driver-after-setup = WLAN funktioniert nach der Einrichtung
+app-wifi-driver-after-setup-detail = Das WLAN dieses Computers braucht einen Treiber, der nach der Einrichtung heruntergeladen wird. Schließen Sie vorerst ein Ethernet-Kabel an oder teilen Sie die Internetverbindung Ihres Telefons über USB.

@@ -284,3 +284,5 @@ app-adding-app-graphics = Dodawanie obsługi grafiki dla aplikacji
 app-setting-up-store = Konfigurowanie Store
 app-setting-default-apps = Ustawianie aplikacji domyślnych
 app-activity-written = { $arg0 } · zapisano { $arg1 }
+app-wifi-driver-after-setup = Wi-Fi zadziała po konfiguracji
+app-wifi-driver-after-setup-detail = Wi-Fi tego komputera wymaga sterownika pobieranego po konfiguracji. Na razie podłącz kabel Ethernet albo udostępnij internet z telefonu przez USB.

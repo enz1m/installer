@@ -292,3 +292,5 @@ app-adding-app-graphics = Ajout de la prise en charge graphique des applications
 app-setting-up-store = Configuration du Store
 app-setting-default-apps = Choix des applications par défaut
 app-activity-written = { $arg0 } · { $arg1 } écrits
+app-wifi-driver-after-setup = Le Wi-Fi fonctionnera après la configuration
+app-wifi-driver-after-setup-detail = Le Wi-Fi de cet ordinateur a besoin d’un pilote téléchargé après la configuration. En attendant, branchez un câble Ethernet ou partagez la connexion internet de votre téléphone en USB.

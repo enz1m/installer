@@ -321,6 +321,8 @@ const MESSAGES: &[(&str, &str)] = &[
     ("Where to install", "app-where-to-install-710728"),
     ("Wi-Fi", "app-wi-fi-337253"),
     ("Wi-Fi password", "app-wi-fi-password-0ea8c0"),
+    ("Wi-Fi works after setup", "app-wifi-driver-after-setup"),
+    ("This computer's Wi-Fi needs a driver that is downloaded after setup. For now, connect an Ethernet cable or share your phone's internet over USB.", "app-wifi-driver-after-setup-detail"),
     ("Wired connection", "app-wired-connection-41c985"),
     ("Without encryption, anyone with the disk can read your files.", "app-without-encryption-anyone-with-the-disk-can-read-your-files-b4783f"),
     ("You can connect later from the desktop.", "app-you-can-connect-later-from-the-desktop-a62ed3"),
