@@ -292,5 +292,5 @@ app-adding-app-graphics = Lägger till grafikstöd för appar
 app-setting-up-store = Konfigurerar Store
 app-setting-default-apps = Ställer in standardappar
 app-activity-written = { $arg0 } · { $arg1 } skrivna
-app-wifi-driver-after-setup = Wifi fungerar efter installationen
-app-wifi-driver-after-setup-detail = Datorns wifi behöver en drivrutin som laddas ned efter installationen. Anslut tills vidare en Ethernet-kabel eller dela telefonens internetanslutning via USB.
+app-wifi-driver-after-setup = Wifi behöver en drivrutin efter installationen
+app-wifi-driver-after-setup-detail = Installationen kräver ingen internetanslutning. Anslut sedan till internet en gång med en Ethernet-kabel eller via telefonens internetdelning med USB så att drivrutinen för wifi kan hämtas.

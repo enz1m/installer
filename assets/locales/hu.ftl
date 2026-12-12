@@ -284,5 +284,5 @@ app-adding-app-graphics = Grafikus támogatás hozzáadása az alkalmazásokhoz
 app-setting-up-store = A Store beállítása
 app-setting-default-apps = Alapértelmezett alkalmazások beállítása
 app-activity-written = { $arg0 } · { $arg1 } kiírva
-app-wifi-driver-after-setup = A Wi-Fi a beállítás után működik
-app-wifi-driver-after-setup-detail = A számítógép Wi-Fi-jéhez illesztőprogram kell, amely a beállítás után töltődik le. Addig csatlakoztasson Ethernet-kábelt, vagy ossza meg a telefonja internetkapcsolatát USB-n.
+app-wifi-driver-after-setup = A beállítás után a Wi-Fi-hez illesztőprogram kell
+app-wifi-driver-after-setup-detail = A beállításhoz nincs szükség internetre. Utána csatlakozzon egyszer az internethez Ethernet-kábellel vagy a telefonja USB-s internetmegosztásával, hogy letöltődhessen a Wi-Fi illesztőprogramja.

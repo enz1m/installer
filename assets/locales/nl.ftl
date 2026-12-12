@@ -292,5 +292,5 @@ app-adding-app-graphics = Grafische ondersteuning voor apps toevoegen
 app-setting-up-store = Store instellen
 app-setting-default-apps = Standaardapps instellen
 app-activity-written = { $arg0 } · { $arg1 } geschreven
-app-wifi-driver-after-setup = Wifi werkt na de installatie
-app-wifi-driver-after-setup-detail = De wifi van deze computer heeft een stuurprogramma nodig dat na de installatie wordt gedownload. Sluit voorlopig een ethernetkabel aan of deel de internetverbinding van uw telefoon via USB.
+app-wifi-driver-after-setup = Wifi heeft na de installatie een stuurprogramma nodig
+app-wifi-driver-after-setup-detail = Voor de installatie is geen internet nodig. Maak daarna één keer verbinding via een ethernetkabel of USB-tethering op uw telefoon om het wifi-stuurprogramma te downloaden.

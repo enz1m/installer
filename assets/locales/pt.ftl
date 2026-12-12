@@ -292,5 +292,5 @@ app-adding-app-graphics = Adicionando suporte gráfico para apps
 app-setting-up-store = Configurando a Store
 app-setting-default-apps = Definindo os apps padrão
 app-activity-written = { $arg0 } · { $arg1 } gravados
-app-wifi-driver-after-setup = O Wi-Fi funcionará após a configuração
-app-wifi-driver-after-setup-detail = O Wi-Fi deste computador precisa de um driver que é baixado após a configuração. Por enquanto, conecte um cabo Ethernet ou compartilhe a internet do seu telefone por USB.
+app-wifi-driver-after-setup = O Wi-Fi precisa de um driver após a configuração
+app-wifi-driver-after-setup-detail = A configuração não precisa de internet. Depois, conecte-se uma vez com um cabo Ethernet ou compartilhe a internet do celular por USB para que o driver de Wi-Fi seja baixado.

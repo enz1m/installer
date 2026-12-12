@@ -1110,9 +1110,9 @@ fn network(app: &Installer) -> Element<'_, Message> {
     if app.network.wifi_driver_after_setup && !app.network.connected() {
         body = body.push(
             enz_preferences_group(
-                enz_preferences_row(app.tr("Wi-Fi works after setup"))
+                enz_preferences_row(app.tr("Wi-Fi needs a driver after setup"))
                     .icon("wifi-off")
-                    .subtitle(app.tr("This computer's Wi-Fi needs a driver that is downloaded after setup. For now, connect an Ethernet cable or share your phone's internet over USB."))
+                    .subtitle(app.tr("Setup doesn't need internet. After setup, connect once with an Ethernet cable or your phone's USB tethering so the Wi-Fi driver can download."))
                     .subtitle_wrap(true)
                     .into_element(),
             )

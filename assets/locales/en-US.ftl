@@ -296,5 +296,5 @@ app-adding-app-graphics = Adding graphics support for apps
 app-setting-up-store = Setting up the Store
 app-setting-default-apps = Setting default apps
 app-activity-written = { $arg0 } · { $arg1 } written
-app-wifi-driver-after-setup = Wi-Fi works after setup
-app-wifi-driver-after-setup-detail = This computer's Wi-Fi needs a driver that is downloaded after setup. For now, connect an Ethernet cable or share your phone's internet over USB.
+app-wifi-driver-after-setup = Wi-Fi needs a driver after setup
+app-wifi-driver-after-setup-detail = Setup doesn't need internet. After setup, connect once with an Ethernet cable or your phone's USB tethering so the Wi-Fi driver can download.
